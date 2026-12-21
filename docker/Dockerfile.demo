@@ -1,0 +1,73 @@
+# Headless replication image for CBGL (IROS 2024), ROS 2 Lyrical.
+#
+# Self-contained: unlike docker/Dockerfile, whose build context must hold this
+# repository and fsm-localisation side by side, this file clones
+# fsm-localisation at a pinned commit and builds from this repository alone.
+# It follows the same steps as docker/Dockerfile (rosdep, colcon build of
+# fsm_localisation and cbgl_global_localisation), with the job count capped.
+#
+# Build (from the repository root):
+#   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/li9i__cbgl:demo .
+#
+# Demo: CBGL in the Willow Garage occupancy grid (ROS navigation_stage map,
+# 0.05 m cells), 360-ray panoramic scans cast from random free poses with
+# rmax 10 m and N(0, 0.05^2) range noise, dl = 3e4 / free area, one service
+# call per pose; prints per-pose errors and "[demo] RESULT: PASS|FAIL".
+#   docker run --rm --cpus=3 -e NVIDIA_VISIBLE_DEVICES=void -e ROS_DOMAIN_ID=58 \
+#     --name osrr_cbgl osrr/li9i__cbgl:demo
+# Options (environment): NUM_POSES (30), SEED (1), NOISE_STD (0.05),
+# RANGE_MAX (10.0), NUM_THREADS (3), PASS_FRACTION (0.90), OUTPUT_DIR.
+#
+# Package tests (gtest + launch tests of both packages):
+#   docker run --rm --cpus=3 -e NVIDIA_VISIBLE_DEVICES=void -e ROS_DOMAIN_ID=58 \
+#     --name osrr_cbgl osrr/li9i__cbgl:demo /opt/cbgl_demo/run_tests.sh
+
+FROM ros:lyrical-ros-base@sha256:2c189bf7c3778598c7e3146caaad8a5bef6c68a35994656ba1374248e8bab65f
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG FSM_LOCALISATION_URL=https://github.com/fourier-scan-matcher/fsm-localisation.git
+ARG FSM_LOCALISATION_COMMIT=05877817a55b342959739bd744d16baab69040bf
+ARG MAP_URL=https://raw.githubusercontent.com/ros-planning/navigation_tutorials/115e46ec9e65d49756b5d2155326ad2c1694d1e6/navigation_stage/stage_config/maps/willow-full-0.05.pgm
+ARG MAP_SHA256=8e8bf27511e14157f7dc36adc4105630a547a517f595bba546ca3db0f95dca42
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    MAKEFLAGS=-j3 \
+    ROSCONSOLE_STDOUT_LINE_BUFFERED=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential git curl ca-certificates pkg-config python3-rosdep \
+      python3-colcon-common-extensions python3-numpy libeigen3-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home cbgl \
+ && mkdir -p /opt/cbgl_ws/src /opt/cbgl_demo \
+ && chown -R cbgl:cbgl /opt/cbgl_ws /opt/cbgl_demo
+
+RUN git clone ${FSM_LOCALISATION_URL} /tmp/fsm-localisation \
+ && git -C /tmp/fsm-localisation checkout ${FSM_LOCALISATION_COMMIT} \
+ && cp -r /tmp/fsm-localisation/fsm_localisation /opt/cbgl_ws/src/ \
+ && rm -rf /tmp/fsm-localisation \
+ && chown -R cbgl:cbgl /opt/cbgl_ws/src
+
+COPY --chown=cbgl:cbgl cbgl/ /opt/cbgl_ws/src/cbgl/
+
+RUN apt-get update \
+ && rosdep install --from-paths /opt/cbgl_ws/src --ignore-src -r -y \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL -o /opt/cbgl_demo/willow-full-0.05.pgm "${MAP_URL}" \
+ && echo "${MAP_SHA256}  /opt/cbgl_demo/willow-full-0.05.pgm" | sha256sum -c - \
+ && printf 'image: willow-full-0.05.pgm\nresolution: 0.05\norigin: [0.0, 0.0, 0.0]\nnegate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.196\n' \
+      > /opt/cbgl_demo/willow-full-0.05.yaml
+
+USER cbgl
+WORKDIR /opt/cbgl_ws
+RUN source /opt/ros/lyrical/setup.bash \
+ && colcon build --parallel-workers 1 --packages-up-to cbgl_global_localisation
+
+COPY --chown=cbgl:cbgl --chmod=755 docker/demo/ /opt/cbgl_demo/
+
+CMD ["/opt/cbgl_demo/run_demo.sh"]
