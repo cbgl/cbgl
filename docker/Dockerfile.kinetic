@@ -1,0 +1,62 @@
+# The ROS 1 code of CBGL, for the CSAL experiment of the paper (Table I).
+#
+# Commit fb9dab1 (2024-05-15) of the kinetic-devel branch: the state that
+# doc/upgrading-from-ros1.md names for comparisons with the published work. It
+# refines with PLICP (csm), as the paper does for this experiment.
+#
+# Build (from the repository root; note the build context "docker"):
+#   docker build -f docker/Dockerfile.kinetic -t cbgl:kinetic docker
+#
+# Run: prepare the data with the ROS 2 image (docker/Dockerfile.demo), run
+# here, evaluate there. <out> must be writable by uid 1000.
+#   docker run --rm -e OUTPUT_DIR=/out -v <out>:/out cbgl:demo \
+#     /opt/cbgl_demo/run_csal.sh prepare
+#   docker run --rm --init -e OUTPUT_DIR=/out -v <out>:/out cbgl:kinetic
+#   docker run --rm -v <out>:/out cbgl:demo \
+#     python3 -P /opt/cbgl_demo/csal_eval.py /out/answers_ros1.csv
+# Options: EVERY (1: all scans), WORKERS (3: nodes side by side), DL (40).
+# An interrupted run continues from the answers in <out>; use a new folder
+# when EVERY or WORKERS changes.
+#
+# Map and true poses by Alexandros Filotheou, CC BY 4.0, downloaded and not
+# modified (https://github.com/cbgl/cbgl/pull/2).
+
+FROM ros:kinetic-ros-base-xenial@sha256:b851ec0bbb8c8ce3e12a2c08235e63a64b1d59aa98d19298f29e0b9041176977
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG CBGL_URL=https://github.com/cbgl/cbgl.git
+ARG CBGL_COMMIT=fb9dab14236f8be1a844e66f74a4691a4b0e4a85
+ARG PAPER_DATA_URL=https://github.com/user-attachments/files/36670376/cbgl_maps_and_poses.zip
+ARG PAPER_DATA_SHA256=23f35d5174e165de3588622aec6e3576cd01e970971dc66b20b1f449afc3499b
+
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential curl ca-certificates git unzip python-numpy python-pil \
+      libfftw3-dev libcgal-dev=4.7-4 libcgal-qt5-dev=4.7-4 libeigen3-dev \
+      ros-kinetic-csm ros-kinetic-pcl-ros ros-kinetic-tf \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home cbgl \
+ && mkdir -p /opt/cbgl_ws/src /opt/cbgl_demo \
+ && git clone ${CBGL_URL} /tmp/cbgl \
+ && git -C /tmp/cbgl checkout ${CBGL_COMMIT} \
+ && cp -r /tmp/cbgl/cbgl /opt/cbgl_ws/src/cbgl \
+ && rm -rf /tmp/cbgl \
+ && curl -fsSL -o /tmp/data.zip "${PAPER_DATA_URL}" \
+ && echo "${PAPER_DATA_SHA256}  /tmp/data.zip" | sha256sum -c - \
+ && unzip -q /tmp/data.zip -d /opt/cbgl_demo/paper_data \
+ && rm /tmp/data.zip \
+ && chown -R cbgl:cbgl /opt/cbgl_ws /opt/cbgl_demo
+
+USER cbgl
+WORKDIR /opt/cbgl_ws
+# Isolated, because the package finds range_libc through CMAKE_SOURCE_DIR.
+RUN source /opt/ros/kinetic/setup.bash \
+ && catkin_make_isolated -j3 -DCMAKE_BUILD_TYPE=Release
+
+COPY --chown=cbgl:cbgl demo/csal_ros1.py demo/run_csal_ros1.sh /opt/cbgl_demo/
+
+CMD ["bash", "/opt/cbgl_demo/run_csal_ros1.sh"]
