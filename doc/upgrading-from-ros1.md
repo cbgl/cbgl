@@ -1,10 +1,10 @@
 # Upgrading from the ROS 1 version
 
-The ROS 1 Kinetic package is on the `kinetic-devel` branch. This version is not a drop-in replacement. This page lists every name and every behaviour that changed between the two. [Parameters](../README.md#parameters) in the README lists the settings of this version.
+The ROS 1 Kinetic package is on the `kinetic-devel` branch. This version does not replace it as it is, because names and behaviour changed. This page lists every name and every behaviour that changed between the two. [Parameters](../README.md#parameters) in the README lists the settings of this version.
 
 ## Which ROS 1 state to compare against
 
-**The `kinetic-devel` branch has moved, so the commit that you check a behaviour against matters.** Between 2 July 2024 and 25 February 2026, the branch could not localise with the configuration that it shipped. Its tip has since been repaired. So three states are worth telling apart:
+The `kinetic-devel` branch has moved, so the commit that you check a behaviour against matters. Between 2 July 2024 and 25 February 2026, the branch could not localise with the configuration that it shipped. Its tip has since been repaired. So three states are worth telling apart:
 
 | State | What it does |
 | --- | --- |
@@ -22,7 +22,7 @@ The repairs to the tip were these:
 
 Two of those repairs bore on maps away from the world origin, which the ROS 2 version handles and those older states did not.
 
-**One behaviour to know about if you compare figures.** A figure measured on a state in that window says nothing about the current tip. A figure measured on the tip says nothing about that window. Neither substitutes for the other. Whichever figure is quoted must name the state that it came from.
+If you compare figures, name the state that each figure came from. A figure measured on a state in that window says nothing about the current tip. A figure measured on the tip says nothing about that window.
 
 ## Renamed or moved
 
@@ -38,7 +38,7 @@ Two of those repairs bore on maps away from the world origin, which the ROS 2 ve
 
 | Setting | Why |
 | --- | --- |
-| `do_icp`, `do_fsm` | replaced by `refinement_method`, one setting with one value, where two booleans could say both or neither. **The ROS 1 package shipped `do_icp: true`**, so anyone running its shipped configuration was refining by the point to line solver. That path is not carried here at all. The scan matcher was measured against it at a full turn and at three quarters of a turn. [Refinement](parameters.md#refinement) gives the figures. The dependency it needed was dropped, not ported |
+| `do_icp`, `do_fsm` | replaced by `refinement_method`, one setting with one value, where two booleans could say both or neither. The ROS 1 package shipped `do_icp: true`, so anyone running its shipped configuration was refining by the point to line solver. That path is not carried here at all. The scan matcher was measured against it at a full turn and at three quarters of a turn. [Refinement](parameters.md#refinement) gives the figures. The dependency it needed was dropped, not ported |
 | `laser_z_orientation` | in the ROS 1 build it says which way the sensor's z axis points. Its shipped value, `upwards`, compensates for that build reading the grid's rows in reverse, and the replacement map handles the origin's translation, its rotation and its row order itself. `downwards` serves a sensor mounted upside down. This version reads that from the sensor's placement in the transform tree, so there is nothing to set. The ROS 1 build still needs `downwards` set for such a sensor |
 | the `vanilla` value of `map_scan_method` | it selected a second ray tracer that is gone. The three surviving names are `ray_marching`, `bresenham` and `cddt`, and any other name is refused at start-up. `vanilla` was also what ROS 1 fell back to when the setting was absent, so a configuration that never named one must name one now |
 | `do_undersample_scan`, `undersample_rate` | `size_scan` does this, and does it by resampling, not by dropping every nth ray |
@@ -48,12 +48,12 @@ Two of those repairs bore on maps away from the world origin, which the ROS 2 ve
 
 ## Behaviour that changed
 
-* **The service waits.** It returns when the work is done, and it carries the outcome. The ROS 1 service returned immediately and reported nothing about the run.
-* **The refinement matches against the map.** In the ROS 1 version, the scan matching path matched each survivor against one scan manufactured at the pose of that survivor. This version casts into the map at every pose it tries. This is the largest behavioural difference in the port, and the one most likely to move the accuracy figures.
-* **`tf_broadcast: false` works.** In the ROS 1 version, with broadcasting off, the sensor's placement on the robot was never looked up. Every cast composed the robot pose with an uninitialised transform, so the published pose was arbitrary. This version reads the placement on every run, whether broadcasting is on or off. That is why the node's own default for `tf_broadcast` can be false.
-* **A rotated cast is labelled with the orientation that the rotation amounts to.** The ROS 1 version shifted the range vector by one number of samples. It then labelled the result with a different angle. The error grew to nearly eight degrees by the last candidate, in the opposite direction. So the refinement started from a pose that disagreed with the scan it was chosen for.
-* **Hypotheses are drawn on free cells.** This version disperses by free cell, through the map's own accessor, and computes no sampling interval at all. The ROS 1 version computed one, with the map's centre and its half extent the wrong way round. That was latent on a map at the world origin, and it left the rejection loop spinning on a map centred there. **That is repaired on `kinetic-devel`, and it is no longer a difference between the two builds.** The two builds differ only in how each arrives at the same place. It is recorded because a reader who compares against a ROS 1 state older than the repair will meet it.
-* **The poses drawn are sensor poses.** The ROS 1 version dispersed robot poses over free cells and offset them to the sensor afterwards. That can place the sensor, which is what casts, on a blocked cell.
-* **No pose is published when a run fails.** The ROS 1 version published one regardless, and read its winner from index minus one. It never refused a candidate, and it scored every one unconditionally. The index stayed at minus one when the survivor list was empty, which `top_k_caers` at zero produces.
-* **The published pose is stamped from the scan** that produced it, not from the wall clock. Its frame is `fixed_frame_id`, not the hardcoded string `/map`.
-* **A parameter outside its range refuses to start.** The node names the setting and the value, and exits with 1.
+* The service waits. It returns when the work is done, and it carries the outcome. The ROS 1 service returned immediately and reported nothing about the run.
+* The refinement matches against the map. In the ROS 1 version, the scan matching path matched each survivor against one scan that was cast at the pose of that survivor. This version casts into the map at every pose it tries. This is the largest behavioural difference in the port, and the one most likely to move the accuracy figures.
+* `tf_broadcast: false` works. In the ROS 1 version, with broadcasting off, the sensor's placement on the robot was never looked up. Every cast composed the robot pose with an uninitialised transform, so the published pose was arbitrary. This version reads the placement on every run, whether broadcasting is on or off. That is why the node's own default for `tf_broadcast` can be false.
+* A rotated cast is labelled with the orientation that the rotation amounts to. The ROS 1 version shifted the range vector by one number of samples. It then labelled the result with a different angle. The error grew to nearly eight degrees by the last candidate, in the opposite direction. So the refinement started from a pose that disagreed with the scan it was chosen for.
+* Hypotheses are drawn on free cells. This version disperses by free cell, through the map's own accessor, and computes no sampling interval at all. The ROS 1 version computed one, with the map's centre and its half extent the wrong way round. That did no harm on a map at the world origin, and it left the rejection loop spinning on a map centred there. That is repaired on `kinetic-devel`, and it is no longer a difference between the two builds. The two builds differ only in how each arrives at the same place. It is recorded because a reader who compares against a ROS 1 state older than the repair will meet it.
+* The poses drawn are sensor poses. The ROS 1 version dispersed robot poses over free cells and offset them to the sensor afterwards. That can place the sensor, which is what casts, on a blocked cell.
+* No pose is published when a run fails. The ROS 1 version published one regardless, and read its winner from index minus one. It never refused a candidate, and it scored every one unconditionally. The index stayed at minus one when the survivor list was empty, which `top_k_caers` at zero produces.
+* The published pose is stamped from the scan that produced it, not from the wall clock. Its frame is `fixed_frame_id`, not the hardcoded string `/map`.
+* A parameter outside its range refuses to start. The node names the setting and the value, and exits with 1.

@@ -4,7 +4,7 @@ This page describes two build options for comparing builds, and how to use this 
 
 ## Build options for comparing builds
 
-Two build options exist for comparing builds, not for running a robot. Both cost speed and both default to off. **Both belong to `fsm_localisation`, not to this package.** This package follows whatever `fsm_localisation` was built with.
+Two build options exist for comparing builds, not for running a robot. Both cost speed and both default to off. Both belong to `fsm_localisation`, not to this package. This package follows whatever `fsm_localisation` was built with.
 
 | Option | What it does | What it is for |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Four libraries are exported. Link the narrowest one that does what you need.
 | `cbgl_global_localisation::cbgl_map_file` | occupancy grid messages and `yaml-cpp`, no `rclcpp` | reading a map description file and its PGM into a map message |
 | `cbgl_global_localisation::cbgl_interface` | everything ROS | embedding the node in a process of your own |
 
-Every target above reaches CGAL and FFTW through `fsm_localisation`. See [Licensing](licensing.md).
+Every target above uses CGAL and FFTW through `fsm_localisation`. See [Licensing](licensing.md).
 
 ```cmake
 find_package(cbgl_global_localisation REQUIRED)

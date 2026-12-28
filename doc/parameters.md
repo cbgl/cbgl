@@ -10,13 +10,13 @@ The sensor's own frame is not a parameter. The node reads it from the scan messa
 
 ### `tf_broadcast`
 
-`tf_broadcast` defaults to `false`, because broadcasting into somebody else's transform tree is intrusive. The shipped file turns it on, which is what the ROS 1 package shipped.
+`tf_broadcast` defaults to `false`, because it writes into a transform tree that belongs to someone else. The shipped file turns it on, which is what the ROS 1 package shipped.
 
 ## Refinement
 
 ### The canonical scan matcher was removed
 
-The ROS 1 package offered a second refinement, Andrea Censi's canonical scan matcher, and shipped with it selected. **That path is not carried here.** It was carried, and it was removed after the scan matcher was measured against it.
+The ROS 1 package offered a second refinement, Andrea Censi's canonical scan matcher, and shipped with it selected. This version does not have it. It was ported, and then removed after the scan matcher was measured against it.
 
 The measurement used three quarters of a turn and a thousand trials. The scan matcher answers 99.6 per cent of trials inside half a metre and five degrees, with a median error of 0.8 mm. The canonical scan matcher answers 99.8 per cent, with a median error of 4.3 mm. The scan matcher is also the quicker of the two. At a full turn, the scan matcher was ahead on every measure.
 
@@ -34,7 +34,7 @@ The scan must state what it covers through `angle_min` and `angle_increment`, an
 
 ### What this documentation used to say
 
-This documentation used to say that a narrower sensor needed the other refinement, because the scan matcher matched a full turn against a full turn. That was a defect in the scan matcher path, not a property of it. Nothing told that refinement what the sensor covered. So it read the map over a whole turn and matched it against three quarters of one. That converges on a confident wrong answer instead of failing. The defect is repaired, and the repair left the second refinement with nothing to do.
+This documentation used to say that a narrower sensor needed the other refinement, because the scan matcher matched a full turn against a full turn. That was a defect in the scan matcher path, not a property of it. Nothing told that refinement what the sensor covered. So it read the map over a whole turn and matched it against three quarters of one. Such a match settles on a wrong answer and does not fail. The defect is repaired, and after the repair the second refinement had no use left.
 
 ## Matcher
 
@@ -42,13 +42,13 @@ This documentation used to say that a narrower sensor needed the other refinemen
 
 `size_scan` is how many rays a scan is reduced to, once, before the sift. The sift, the refinement and the selection all work from that same reduced scan. Each of them casts a whole turn from the map, at the angular spacing of the reduced scan. It then compares only the middle of that cast, as wide as the reduced scan. `0` uses every ray the scan carries. Any other value refuses a scan that carries fewer rays than that value.
 
-**The shipped `0` refuses no scan for its ray count.** It takes every ray the scan carries, whatever the aperture of the sensor. The shipped value used to be `360`, a full turn of rays. So a sensor that covered three quarters of a turn at the same spacing carried 270 rays, and it was refused as too short. Nothing derives the value from the aperture, and the refusal names `size_scan`, not the aperture.
+The shipped `0` refuses no scan for its ray count. It takes every ray the scan carries, whatever the aperture of the sensor. The shipped value used to be `360`, a full turn of rays. So a sensor that covered three quarters of a turn at the same spacing carried 270 rays, and it was refused as too short. Nothing derives the value from the aperture, and the refusal names `size_scan`, not the aperture.
 
 ### Why some shipped values differ from the defaults
 
-`xy_bound` is shipped at 1.2 m, against the matcher's own default of 0.2 m. A survivor of the sift stands at the centre of a cell, and it can be a cell or more from the truth.
+`xy_bound` is shipped at 1.2 m, against the matcher's own default of 0.2 m. A survivor of the sift stands at the centre of a cell, and it can be a cell or more from the truth. In the matcher, `xy_bound` says how far from its first start a match may start again after it went wrong. In the shipped file it also limits how far a refinement moves the position, because `enforce_translation_bound` is on.
 
-`enforce_early_gearup`, `enforce_translation_bound` and `recover_on_failed_sift` are behaviours that are **unconditional** in the matcher that this algorithm originally shipped with. They are optional in the matcher that it now borrows. The shipped file turns all three on, because leaving them off would be refining with a different matcher and calling it the same one.
+`enforce_early_gearup`, `enforce_translation_bound` and `recover_on_failed_sift` are behaviours that are always on in the matcher that this algorithm originally shipped with. They are optional in the matcher that it now borrows. The shipped file turns all three on. With them off, the node would refine with a different matcher under the same name.
 
 ### `ray_search`
 

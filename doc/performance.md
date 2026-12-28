@@ -4,7 +4,7 @@ This page describes what the map costs and what it bounds, and which settings go
 
 ## What the map costs and what it bounds
 
-The map, not the algorithm, sets the floor under the accuracy. A cast ray stops at a cell, so the search matches against the room to the nearest cell, not against the room itself. That floor is at a fraction of a cell, not at a whole cell. `fsm_localisation` measures one correction against a map at about a fifteenth of a cell, at five centimetre cells and at twenty centimetre cells alike. A coarser map raises the floor, but it does not raise it to the cell size.
+The map limits the accuracy, and the algorithm does not. A cast ray stops at a cell, so the search matches against the room as the cells show it. That limit is a fraction of a cell and not a whole cell. `fsm_localisation` measures one correction against a map at about a fifteenth of a cell, at five centimetre cells and at twenty centimetre cells alike. With cells of five centimetres, that is about 3 mm. A coarser map raises the limit, but not to the size of a cell.
 
 A finer map does not draw more hypotheses. `dl` is a density per square metre of free space. The free area is the number of free cells times the square of the cell size. So halving the cell size leaves the number of hypotheses where it was. A finer map costs the memory that the grid takes and the once per map work to prepare the grid. Both grow with the number of cells.
 
@@ -23,7 +23,7 @@ The figures below were measured through the service, in the container. The map w
 | ten times the density, fifty times the survivors | one | 26,688 | 5.98 s | 3.19 s |
 | ten times the density, one hundred and fifty times the survivors | one | 26,688 | 9.46 s | 8.85 s |
 
-The first row differs from the second in its thread count as well as in its density. So read the three one thread rows against each other. Ten times as many candidates costs a fifth of a second. Fifty times as many survivors costs three seconds. The **refinement dominates**, not the sift. So the number of candidates that the size of a map implies matters much less than how many of them are refined.
+The first row differs from the second in its thread count as well as in its density. So read the three one thread rows against each other. Ten times as many candidates costs a fifth of a second. Fifty times as many survivors costs three seconds. The refinement takes most of the time, and the sift does not. So the number of candidates that the size of a map implies matters much less than how many of them are refined.
 
 ### The two settings to lower
 
@@ -38,8 +38,8 @@ The table below was measured on 27 November 2026 in the same room, through the s
 | `0` | `2` | 356 ms | 28.5 ms |
 | `90` | `2` | 37 ms | 8 ms |
 
-Lowering `size_scan` makes the first call after a map arrives quicker, by about eight times at a quarter of the rays. Lowering `top_k_caers` leaves the first call where it was. On later calls, each setting roughly halves the time, and the two together cut it to about a seventh. The rows above refine few survivors. When many survivors are refined, as in the earlier table, the refinement dominates and `top_k_caers` matters most. Whether a lower `size_scan` costs accuracy on a sensor that does not see all the way round is not measured.
+Lowering `size_scan` makes the first call after a map arrives quicker, by about eight times at a quarter of the rays. Lowering `top_k_caers` leaves the first call where it was. On later calls, each setting roughly halves the time, and the two together cut it to about a seventh. The rows above refine few survivors. When many survivors are refined, as in the earlier table, the refinement takes most of the time and `top_k_caers` matters most. Whether a lower `size_scan` costs accuracy on a sensor that does not see all the way round is not measured.
 
 ### Scope of these figures
 
-These figures come from that one small room and from nothing larger. The number of hypotheses grows with the free area of the map, so a large building at `dl: 15.0` draws hundreds of thousands of candidates. Whether the concurrency of the sift holds up at that scale is not measured. Nothing in this documentation should be read as saying that it is.
+These figures come from that one small room and from nothing larger. The number of hypotheses grows with the free area of the map, so a large building at `dl: 15.0` draws hundreds of thousands of candidates. Nobody has measured whether the threads of the sift still help at that size. Nothing in this documentation should be read as saying that it is.

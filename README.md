@@ -82,7 +82,7 @@ ros2 launch cbgl_global_localisation cbgl.launch.xml
 
 The launch file takes three arguments. `namespace` defaults to `/`, `node_name` defaults to `cbgl`, and `params` defaults to the shipped `config/params.yaml`. Two nodes cannot share a name. To run a second node, launch this same file again with a name and a parameter file of its own.
 
-Launching puts the node in **stand-by**. It holds the newest map and the newest scan, and it computes nothing until its service is called.
+Launching puts the node in stand-by. It holds the newest map and the newest scan, and it computes nothing until its service is called.
 
 ### Call
 
@@ -90,7 +90,7 @@ Launching puts the node in **stand-by**. It holds the newest map and the newest 
 ros2 service call /cbgl/global_localisation std_srvs/srv/Trigger
 ```
 
-The call returns when the localisation is **done**, which can be seconds later. The response says whether a pose was produced. Its message says how long the run took and what it searched, or why the run was refused. A second call that arrives while a run is under way is refused, not queued.
+The call returns when the localisation is done, which can be seconds later. The response says whether a pose was produced. Its message says how long the run took and what it searched, or why the run was refused. A second call that arrives while a run is under way is refused, not queued.
 
 The service is node relative, so its name follows `node_name`.
 
@@ -120,7 +120,7 @@ free_thresh: 0.196
 
 ### Feeding it a map from a recording
 
-The map subscription asks for **latched** delivery, so that a map published before the node started still arrives. A map server publishes that way. A plain recording playback does not, and a subscription that asks for latched delivery does not match a publisher that does not offer it. The node then waits, and every call is refused because no map has arrived.
+The map subscription asks for latched delivery, so that a map published before the node started still arrives. A map server publishes that way. A plain recording playback does not, and a subscription that asks for latched delivery does not match a publisher that does not offer it. The node then waits, and every call is refused because no map has arrived.
 
 To replay a recorded map, set the durability on the way out:
 
@@ -143,7 +143,7 @@ Scans need no such setting, because the scan subscription is ordinary.
 | --- | --- | --- | --- |
 | in | `scan_topic` | `sensor_msgs/msg/LaserScan` | the measurement. The newest is held and nothing happens until the service is called |
 | in | `map_topic` | `nav_msgs/msg/OccupancyGrid` | the map to localise in. Subscribed transient local at depth one, so a map latched before the node started arrives on subscription. Empty subscribes nothing and the map is read from `map_file` instead |
-| out | `output_pose_topic` | `geometry_msgs/msg/PoseWithCovarianceStamped` | the answer, as a pose of the **robot**, in `fixed_frame_id`, stamped from the scan it was computed from |
+| out | `output_pose_topic` | `geometry_msgs/msg/PoseWithCovarianceStamped` | the answer, as a pose of the robot, in `fixed_frame_id`, stamped from the scan it was computed from |
 | out | `hypotheses_topic` | `geometry_msgs/msg/PoseArray` | optional. Every hypothesis the search started from |
 | out | `top_hypotheses_topic` | `geometry_msgs/msg/PoseArray` | optional. The survivors of the sift, in ranking order |
 | out | `map_scan_topic` | `sensor_msgs/msg/LaserScan` | optional. The scan the answer would see, cast from the map, for laying over the scan the sensor did see |
@@ -153,11 +153,11 @@ One service, `global_localisation`, of type `std_srvs/srv/Trigger`.
 
 ## Parameters
 
-Every setting below lives in one file, `config/params.yaml`, keyed by the wildcard `/**:` so that renaming the node cannot silently drop them all. Each setting is **read once, at start-up, and is read only after that**. A runtime set is refused, not accepted and quietly ignored.
+Every setting below lives in one file, `config/params.yaml`, keyed by the wildcard `/**:` so that renaming the node cannot silently drop them all. Each setting is read once, at start-up, and is read only after that. A runtime set is refused, not accepted and quietly ignored.
 
 A value outside its permitted range is refused at start-up. The node names the setting and the value it was given, and exits with 1.
 
-The **Default** column is what the node declares. The **Shipped** column is what `config/params.yaml` sets, which differs where reproducing the behaviour of the ROS 1 package asks for it. A table with no **Shipped** column ships every setting at its default. [Parameters in detail](doc/parameters.md) gives the reasons behind several settings and their history.
+The Default column is what the node declares. The Shipped column is what `config/params.yaml` sets, which differs where reproducing the behaviour of the ROS 1 package asks for it. A table with no Shipped column ships every setting at its default. [Parameters in detail](doc/parameters.md) gives the reasons behind several settings and their history.
 
 ### Topics
 
@@ -190,7 +190,7 @@ Frame names carry no leading slash. tf2 rejects one, and the node refuses one at
 | `tf_broadcast` | broadcast `fixed_frame_id` <- `odom_frame_id` for each answer | `false` | `true` |
 | `tf_lookup_timeout` | seconds to wait for a transform before refusing a run | `0.1` | `0.1` |
 
-The sensor's own frame is **not** a parameter. The node reads it from the scan message, and it finds where the sensor sits on the robot by looking `base_frame_id` up against it. That transform must exist in the tree, or every run is refused.
+The sensor's own frame is not a parameter. The node reads it from the scan message, and it finds where the sensor sits on the robot by looking `base_frame_id` up against it. That transform must exist in the tree, or every run is refused.
 
 ### Map
 
@@ -259,7 +259,7 @@ The settings of the next table also belong to the matcher. You should not need t
 | `initial_cov_yy` | `0.05` |
 | `initial_cov_aa` | `0.06854` |
 
-These values are **not measured**, and they are **not an estimate of the uncertainty of this package**. They are what a consumer such as amcl is seeded with, and the node publishes them exactly as they are set here.
+These values are not measured, and they are not an estimate of the uncertainty of this package. They are what a consumer such as amcl is seeded with, and the node publishes them exactly as they are set here.
 
 ### Node behaviour
 

@@ -28,9 +28,9 @@ The node ignores any other key in the file. A relative image path is resolved ag
 
 ## The image
 
-The image is a **PGM**, either the binary `P5` variant or the plain `P2` variant, which is what ROS map saving writes. The node reads no other format. This package links no image library, and neither does its ROS 1 counterpart. So PGM is the one format that both of them can be held to.
+The image must be a PGM, either the binary `P5` variant or the plain `P2` variant, which is what ROS map saving writes. The node reads no other format. This package links no image library, and neither does its ROS 1 counterpart. PGM is therefore the one format that both packages read.
 
-The node reads each image on its own terms. It rescales the samples from the maximum sample value that the image declares. So in an image that declares 15, a sample of 15 is white, exactly as 255 is white in a saved map. A maximum above 255 means two bytes a sample, with the more significant byte first. The node refuses three cases by name. They are a maximum of nought, a maximum above 65535, and a sample above the maximum that its own image declares.
+The node scales the samples from the maximum sample value that the image declares. So in an image that declares 15, a sample of 15 is white, exactly as 255 is white in a saved map. A maximum above 255 means two bytes a sample, with the more significant byte first. The node refuses three cases by name. They are a maximum of 0, a maximum above 65535, and a sample above the maximum that its own image declares.
 
 ## When the file is read
 
@@ -38,4 +38,4 @@ The node reads the file once, at start-up. The map that the file describes is th
 
 Four faults stop the node at start-up: a description that cannot be read, a key that is missing, an image in another format, and a map that nothing can be localised in. The refusal names the file and the key. So a bad file never gives a node that comes up and then refuses every request.
 
-If both `map_topic` and `map_file` name something, the topic wins, the node ignores the file, and a warning says so. If neither names something, the node refuses to start.
+If both `map_topic` and `map_file` name something, the node uses the topic, ignores the file and warns. If neither names something, the node refuses to start.
