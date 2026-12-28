@@ -196,7 +196,7 @@ The sensor's own frame is **not** a parameter. The node reads it from the scan m
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `occupancy_threshold` | a cell at or above this, on the nought to one hundred scale, is blocked | `65` |
+| `occupancy_threshold` | from which value a cell counts as a wall, on the scale of 0 to 100. With 65, a cell of 70 is a wall and a cell of 50 is free | `65` |
 | `map_scan_method` | which algorithm casts a ray: `ray_marching`, `bresenham` or `cddt` | `ray_marching` |
 
 A cell that no sensor has ever seen blocks a ray, whatever the value of `occupancy_threshold`. Every hypothesis is drawn on a free cell, so this setting also decides where the search may look.
@@ -205,8 +205,8 @@ A cell that no sensor has ever seen blocks a ray, whatever the value of `occupan
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `dl` | hypothesis positions drawn per square metre of free space | `15.0` |
-| `da` | candidate orientations scored per position | `32` |
+| `dl` | hypothesis positions drawn per square metre of free space. A room with 5.5 square metres of free space gets about 83 positions | `15.0` |
+| `da` | headings that each position is scored at. With 32 they lie 11.25 degrees apart | `32` |
 | `top_k_caers` | how many of the scored candidates are refined | `10` |
 | `rng_seed` | `0` draws from hardware entropy, any other value pins the run | `0` |
 | `num_threads` | how many threads the sift is split over, `0` meaning what the hardware offers | `0` |
@@ -229,20 +229,25 @@ This setting chooses whether the survivors of the sift are refined against the m
 
 These settings are handed through to `fsm_localisation`, and the validator of that package refuses a bad value.
 
-| Parameter | Default | Shipped |
-| --- | --- | --- |
-| `size_scan` | `0` | `0` |
-| `min_magnification_size` | `0` | `0` |
-| `max_magnification_size` | `3` | `3` |
-| `num_iterations` | `2` | `3` |
-| `xy_bound` | `0.2` | `1.2` |
-| `t_bound` | pi/4 | `0.786` |
-| `max_counter` | `200` | `200` |
-| `max_recoveries` | `10` | `10` |
-| `ray_search` | `angular` | `angular` |
-| `enforce_early_gearup` | `false` | `true` |
-| `enforce_translation_bound` | `false` | `true` |
-| `recover_on_failed_sift` | `false` | `true` |
+| Parameter | Meaning | Default | Shipped |
+| --- | --- | --- | --- |
+| `size_scan` | the number of rays that a scan is reduced to before the sift. `0` uses every ray that the scan carries | `0` | `0` |
+| `num_iterations` | how long the matcher works on the position at each pass. A survivor that lies further from the truth needs a higher value | `2` | `3` |
+| `xy_bound` | how far from a survivor a refinement may start again after it went wrong, along x and along y, in metres. With `enforce_translation_bound` on, it also limits how far a refinement moves the position | `0.2` | `1.2` |
+| `t_bound` | how far that new start may be turned from the survivor, in radians. 0.786 is about 45 degrees | pi/4 | `0.786` |
+| `max_recoveries` | how many times one match may start again before it gives up | `10` | `10` |
+
+The settings of the next table also belong to the matcher. You should not need to change them, which is why they stand last here and in the shipped file.
+
+| Parameter | Meaning | Default | Shipped |
+| --- | --- | --- | --- |
+| `min_magnification_size` | how finely the matcher resolves the turn at the start of a match. A value of m compares at 2^m times as many directions as the scan has rays | `0` | `0` |
+| `max_magnification_size` | how finely it resolves the turn at the end. With 3 and a scan of 360 rays, that is an eighth of a degree | `3` | `3` |
+| `max_counter` | the most passes that a match makes at one value of the magnification before it moves on to the next | `200` | `200` |
+| `ray_search` | `angular` or `windowed`. How the matcher finds the wall that each ray meets | `angular` | `angular` |
+| `enforce_early_gearup` | jumps straight to the maximum magnification once the rotation criterion passes 0.99999 | `false` | `true` |
+| `enforce_translation_bound` | gives up on a try whose position has moved more than `xy_bound` plus 0.01 m from where its pass started | `false` | `true` |
+| `recover_on_failed_sift` | starts a match again when every candidate turn fails its trial move | `false` | `true` |
 
 `size_scan` is how many rays a scan is reduced to, once, before the sift. The shipped `0` uses every ray the scan carries, so it refuses no scan for its ray count. Any other value refuses a scan that carries fewer rays than that value. [Matcher](doc/parameters.md#matcher) explains `size_scan` in full and why some shipped values differ from the defaults.
 
