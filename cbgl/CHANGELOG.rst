@@ -2,6 +2,17 @@
 Changelog for package cbgl_global_localisation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Rewrites the comments of ``params.yaml`` in plain words. Each comment says
+  what the setting does and gives an example with numbers. The top of the file
+  lists the four steps of the method. No value changes.
+* Moves seven settings of the matcher to the end of the file, with a note that
+  a user does not have to change them. They are ``min_magnification_size``,
+  ``max_magnification_size``, ``max_counter``, ``ray_search``,
+  ``enforce_early_gearup``, ``enforce_translation_bound`` and
+  ``recover_on_failed_sift``.
+
 1.0.1 (2026-11-10)
 ------------------
 * Renames the ROS package from ``cbgl`` to ``cbgl_global_localisation``,
