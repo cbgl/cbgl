@@ -315,8 +315,9 @@
     # at the best candidate of the sift, and it leaves out how far that
     # candidate may stand from the right pose. The scale below was not fitted
     # for that case.
-    # The estimate is not checked against a real robot yet, which is why
-    # "fixed" is shipped.
+    # "fixed" is shipped, because on the recording of one robot the estimate
+    # was much larger than the error of most answers. doc/covariance.md gives
+    # the figures.
     covariance_source: "fixed"
 
     # The factor that the estimated covariance is multiplied by. 3500 was

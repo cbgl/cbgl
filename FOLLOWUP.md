@@ -54,11 +54,11 @@ A scan whose first ray does not sit half its own span behind the sensor's headin
 
 The answer's coordinates are in whatever frame the grid's origin is expressed in, and its label is `fixed_frame_id`. Nothing ties the two together, so publishing a map in one frame and configuring another gives an answer that is numerically right and labelled wrong. The node logs a warning naming both frames and does not refuse, because a mismatch is a configuration smell rather than an impossibility, and because refusing would break a working setup that happens to name its frames differently. `fsm_localisation` ignores the map's frame too.
 
-### The published covariance is a seed and not an estimate
+### The shipped covariance is a seed and not an estimate
 
-`initial_cov_xx`, `initial_cov_yy` and `initial_cov_aa` are written onto the answer exactly as they were configured. Nothing measures them and nothing about a run changes them, so a run that recovered the pose to a millimetre and a run that scraped in at half a metre are published with the same three numbers. They are there because a consumer such as amcl wants a covariance to be seeded with, and the shipped values are the ones the ROS 1 package shipped.
+With `covariance_source` at `fixed`, as shipped, `initial_cov_xx`, `initial_cov_yy` and `initial_cov_aa` are written onto the answer exactly as they were configured. Nothing measures them and nothing about a run changes them, so a run that recovered the pose to a millimetre and a run that scraped in at half a metre are published with the same three numbers. They are there because a consumer such as amcl wants a covariance to be seeded with, and the shipped values are the ones the ROS 1 package shipped.
 
-The material a real estimate could be built from does exist inside a run: the winning pose's own score, and the scores and spread of the survivors the sift handed to the refinement. Nothing turns any of it into a covariance, and doing so would be a change of what this package promises rather than a tidying of it. Until then, a consumer weighing this covariance against its own is weighing it against a constant, and the readme says so where it documents the three settings.
+`covariance_source` at `estimate` publishes an estimate made from the match and from the survivors. It is not the default, because on the recording of one robot it was much larger than the error of most answers. The likely reason is that `map_covariance_scale` also sets how much a survivor with a poor fit counts, and a scale of its own for the survivors is not built. [Covariance](doc/covariance.md) gives the measured figures. Changing the default is left for a later release.
 
 ### No setting can be changed while the node runs
 

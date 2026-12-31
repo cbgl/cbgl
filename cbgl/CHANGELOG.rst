@@ -4,6 +4,19 @@ Changelog for package cbgl_global_localisation
 
 Forthcoming
 -----------
+* Adds ``covariance_source``. ``fixed``, the default, publishes the three
+  ``initial_cov`` values, as before. ``estimate`` publishes a covariance over
+  x, y and heading that comes from the match of the answer, and that grows
+  when other survivors stand far away, even when they fit worse. The page
+  ``doc/covariance.md`` explains it.
+* Adds ``map_covariance_scale``, 3500 by default, which multiplies the
+  estimate. It was fitted with the corrections of ``fsm_localisation`` on the
+  recording of one robot. ``doc/covariance.md`` gives the measured figures.
+* Adds ``max_uncertainty_xy``, 1.2 m by default, and ``max_uncertainty_t``,
+  0.786 by default. A direction that the map does not constrain takes the
+  variance of an even spread of that half width. A value of zero or less is
+  refused at start-up.
+* Adds ``covariance`` to the ``Result`` of the library.
 * Rewrites the comments of ``params.yaml`` in plain words. Each comment says
   what the setting does and gives an example with numbers. The top of the file
   lists the four steps of the method. No value changes.
