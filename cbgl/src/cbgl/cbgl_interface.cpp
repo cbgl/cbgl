@@ -41,6 +41,8 @@
 #include <tf2/LinearMath/Quaternion.hpp>
 #include <tf2/LinearMath/Vector3.hpp>
 
+#include <fsm_localisation/match_covariance.hpp>
+
 #include "cbgl/free_space.hpp"
 #include "cbgl/map_file.hpp"
 
@@ -136,6 +138,36 @@ unsigned int countOf(const rclcpp::Node& node, const std::string& name)
   }
 
   return static_cast<unsigned int>(value);
+}
+
+/**
+ * @brief How many axes a pose message's covariance spans: x, y, z, roll,
+ * pitch and yaw.
+ */
+constexpr std::size_t kSpatialAxes = 6;
+
+/**
+ * @brief Where x, y and heading lie among the axes of a pose message's
+ * covariance.
+ */
+constexpr std::array<std::size_t, 3> kPlanarAxes{0, 1, 5};
+
+/**
+ * @brief A covariance over x, y and heading laid out row by row over the six
+ * axes of a pose message, every other entry nought.
+ */
+std::array<double, kSpatialAxes * kSpatialAxes> spatialCovarianceOf(
+  const Eigen::Matrix3d& planar)
+{
+  std::array<double, kSpatialAxes * kSpatialAxes> spatial{};
+
+  for (std::size_t row = 0; row < kPlanarAxes.size(); row++)
+    for (std::size_t column = 0; column < kPlanarAxes.size(); column++)
+      spatial[kPlanarAxes[row] * kSpatialAxes + kPlanarAxes[column]] =
+        planar(static_cast<Eigen::Index>(row),
+          static_cast<Eigen::Index>(column));
+
+  return spatial;
 }
 
 /**
@@ -468,6 +500,21 @@ Interface::Interface(const rclcpp::NodeOptions& options)
 
   parameters_.refine = refinement != "none";
 
+  const std::string covariance_source =
+    get_parameter("covariance_source").as_string();
+
+  if (covariance_source != "fixed" && covariance_source != "estimate")
+  {
+    const std::string problem = std::format(
+      "covariance_source must be \"fixed\" or \"estimate\", got \"{}\"",
+      covariance_source);
+    RCLCPP_FATAL(get_logger(), "Refusing to start: %s", problem.c_str());
+    throw std::invalid_argument(problem);
+  }
+
+  parameters_.matcher.estimate_map_covariance =
+    covariance_source == "estimate";
+
   const std::string reliability =
     get_parameter("scan_qos_reliability").as_string();
 
@@ -724,6 +771,11 @@ void Interface::declareParameters()
   declare_parameter("initial_cov_xx", 0.05, readOnly());
   declare_parameter("initial_cov_yy", 0.05, readOnly());
   declare_parameter("initial_cov_aa", 0.06854, readOnly());
+
+  declare_parameter("covariance_source", "fixed", readOnly());
+  declare_parameter("map_covariance_scale", 1.0, readOnly());
+  declare_parameter("max_uncertainty_xy", 1.2, readOnly());
+  declare_parameter("max_uncertainty_t", 0.786, readOnly());
 }
 
 /**
@@ -872,9 +924,17 @@ void Interface::localiseOnce(std_srvs::srv::Trigger::Response& outcome)
       parameters_.top_k_caers);
   }
 
-  const Pose robot = compose(result->pose, invert(upright.sensor));
+  const Pose base_on_sensor = invert(upright.sensor);
+  const Pose robot = compose(result->pose, base_on_sensor);
+  const std::optional<Eigen::Matrix3d> robot_covariance =
+    result->covariance.transform(
+      [&result, &base_on_sensor](const Eigen::Matrix3d& sensor_covariance)
+      {
+        return fsm_localisation::composedCovariance(result->pose,
+          sensor_covariance, base_on_sensor, Eigen::Matrix3d::Zero());
+      });
 
-  publishPose(robot, stamp);
+  publishPose(robot, robot_covariance, stamp);
 
   if (hypotheses_publisher_)
     publishHypotheses(hypotheses, stamp);
@@ -1041,22 +1101,32 @@ void Interface::publishMapScan(const fsm_localisation::OccupancyGridMap& map,
 }
 
 /**
- * @details The covariance is not measured and is not an estimate of this
- * package's own uncertainty. It is what a consumer such as amcl is seeded with,
- * and it is published as it was configured.
+ * @details An estimated covariance is published over x, y and heading, every
+ * other entry nought. Without one, the covariance is the three configured
+ * numbers, which are not measured and are not an estimate of this package's
+ * own uncertainty. They are what a consumer such as amcl is seeded with, and
+ * they are published as they were configured.
  */
-void Interface::publishPose(const Pose& robot, const rclcpp::Time& stamp)
+void Interface::publishPose(const Pose& robot,
+  const std::optional<Eigen::Matrix3d>& covariance, const rclcpp::Time& stamp)
 {
   geometry_msgs::msg::PoseWithCovarianceStamped message;
   message.header.stamp = stamp;
   message.header.frame_id = fixed_frame_id_;
   message.pose.pose = retypePose(robot);
 
-  std::array<double, 36> covariance{};
-  covariance[0] = initial_cov_xx_;
-  covariance[7] = initial_cov_yy_;
-  covariance[35] = initial_cov_aa_;
-  message.pose.covariance = covariance;
+  if (covariance.has_value())
+  {
+    message.pose.covariance = spatialCovarianceOf(*covariance);
+  }
+  else
+  {
+    std::array<double, 36> configured{};
+    configured[0] = initial_cov_xx_;
+    configured[7] = initial_cov_yy_;
+    configured[35] = initial_cov_aa_;
+    message.pose.covariance = configured;
+  }
 
   pose_publisher_->publish(message);
 }
@@ -1151,6 +1221,13 @@ Parameters Interface::readParameters()
     static_cast<int>(get_parameter("occupancy_threshold").as_int());
   parameters.matcher.map_scan_method =
     get_parameter("map_scan_method").as_string();
+
+  parameters.matcher.map_covariance_scale =
+    get_parameter("map_covariance_scale").as_double();
+  parameters.matcher.max_uncertainty_xy =
+    get_parameter("max_uncertainty_xy").as_double();
+  parameters.matcher.max_uncertainty_t =
+    get_parameter("max_uncertainty_t").as_double();
 
   return parameters;
 }

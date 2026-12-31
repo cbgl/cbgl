@@ -24,8 +24,11 @@
 #include <expected>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include <Eigen/Core>
 
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
@@ -121,7 +124,13 @@ private:
   void publishMapScan(const fsm_localisation::OccupancyGridMap& map,
     const sensor_msgs::msg::LaserScan& scan, const Pose& sensor,
     bool upside_down, const rclcpp::Time& stamp);
-  void publishPose(const Pose& robot, const rclcpp::Time& stamp);
+  /**
+   * @brief Publish the robot's pose with its covariance over x, y and
+   * heading, or with the three configured numbers where it has none.
+   */
+  void publishPose(const Pose& robot,
+    const std::optional<Eigen::Matrix3d>& covariance,
+    const rclcpp::Time& stamp);
   void publishTopHypotheses(const std::vector<ScoredPose>& survivors,
     const rclcpp::Time& stamp);
   /**

@@ -141,6 +141,10 @@ if(BUILD_TESTING)
   target_compile_definitions(test_cbgl_localiser PRIVATE
     CBGL_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures")
 
+  ament_add_gtest(test_cbgl_match_covariance
+    test/test_match_covariance.cpp
+    TIMEOUT 300)
+
   ament_add_gtest(test_cbgl_map_file
     test/test_map_file.cpp)
   target_link_libraries(test_cbgl_map_file cbgl_map_file)
@@ -181,6 +185,10 @@ if(BUILD_TESTING)
     ENV ROS_DOMAIN_ID=84
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
 
+  add_launch_test(test/test_published_covariance.py TIMEOUT 400
+    ENV ROS_DOMAIN_ID=91
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
+
   add_launch_test(test/test_range_limits.py TIMEOUT 300
     ENV ROS_DOMAIN_ID=90
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
@@ -208,6 +216,7 @@ if(BUILD_TESTING)
   endforeach()
 
   foreach(test_target test_cbgl_free_space test_cbgl_localiser
+                      test_cbgl_match_covariance
                       test_cbgl_rotation_labelling test_cbgl_sift)
     if(TARGET ${test_target})
       target_link_libraries(${test_target}

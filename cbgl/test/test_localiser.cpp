@@ -261,6 +261,11 @@ const SeamCase kSeamCases[] = {
     .matcher = CorrectionError::scan_too_short}};
 
 /**
+ * @brief The side of one cell of the stub references, in metres.
+ */
+const double kStubResolution = 0.05;
+
+/**
  * @brief A reference that calls every position free and casts every ray at
  * zero.
  * @details Zero on every ray is what a caster really reports for a sensor
@@ -287,6 +292,11 @@ public:
     const double) const override
   {
     return std::vector<double>(num_rays, 0.0);
+  }
+
+  double resolution() const noexcept override
+  {
+    return kStubResolution;
   }
 };
 
@@ -318,6 +328,11 @@ public:
     const double) const override
   {
     return cast_;
+  }
+
+  double resolution() const noexcept override
+  {
+    return kStubResolution;
   }
 
 private:

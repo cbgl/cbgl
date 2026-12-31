@@ -79,8 +79,11 @@ parameter cases.
 **One case is about which algorithm refines a survivor**, and it names one that
 is neither of the two there are.
 
+**One case is about where the published covariance comes from**, and it names
+a source that is neither of the two there are.
+
 **The processes are held in a module of their own rather than asked for one at a
-time.** There are fifteen of them, and naming each as an argument of each case,
+time.** There are sixteen of them, and naming each as an argument of each case,
 twice over, would be a page of names before the first assertion. They are the
 same objects the launch description carries.
 """
@@ -100,6 +103,8 @@ import pytest
 CASES = {
     'bad_caster': ({'map_scan_method': 'vanilla'},
                    ('map_scan_method', 'vanilla')),
+    'bad_covariance_source': ({'covariance_source': 'guessed'},
+                              ('covariance_source', 'guessed')),
     'bad_da': ({'da': -1}, ('da', '-1')),
     'bad_dl': ({'dl': -2.5}, ('dl', '-2.5')),
     'bad_frame': ({'fixed_frame_id': '/map'},

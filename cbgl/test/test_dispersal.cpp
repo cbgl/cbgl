@@ -82,6 +82,11 @@ struct CountCase
 };
 
 /**
+ * @brief The side of one cell of the stub map, in metres.
+ */
+const double kStubResolution = 0.05;
+
+/**
  * @brief A map that answers what dispersal asks of it, which is nothing.
  * @details Dispersal reads the free space it was constructed with and casts no
  * ray, so a map that reports every position free and every ray at the maximum
@@ -100,6 +105,11 @@ public:
     const double max_range) const override
   {
     return std::vector<double>(num_rays, max_range);
+  }
+
+  double resolution() const noexcept override
+  {
+    return kStubResolution;
   }
 };
 

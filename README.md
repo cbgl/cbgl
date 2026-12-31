@@ -258,8 +258,14 @@ The settings of the next table also belong to the matcher. You should not need t
 | `initial_cov_xx` | `0.05` |
 | `initial_cov_yy` | `0.05` |
 | `initial_cov_aa` | `0.06854` |
+| `covariance_source` | `fixed` |
+| `map_covariance_scale` | `1.0` |
+| `max_uncertainty_xy` | `1.2` |
+| `max_uncertainty_t` | `0.786` |
 
-These values are not measured, and they are not an estimate of the uncertainty of this package. They are what a consumer such as amcl is seeded with, and the node publishes them exactly as they are set here.
+`covariance_source` chooses what the answer is published with. `fixed` publishes the three `initial_cov` values. `estimate` publishes a covariance over x, y and heading that the node estimates from the match of the answer. That estimate grows in a direction the map does not constrain, and it grows when other survivors fit nearly as well as the answer but stand far from it. With `refinement_method` at `none`, use `fixed`. The estimate is then made at the best candidate of the sift, and it leaves out how far that candidate may stand from the right pose, so it is far too small. `map_covariance_scale` multiplies the estimate. `max_uncertainty_xy`, in metres, and `max_uncertainty_t`, in radians, are the half widths of the uniform spread that a direction takes when the map does not constrain it. A value of zero or less is refused at start-up. The estimate has not been checked against a real robot yet, so `fixed` is the default.
+
+The `initial_cov` values are not measured, and they are not an estimate of the uncertainty of this package. They are what a consumer such as amcl is seeded with, and the node publishes them exactly as they are set here.
 
 ### Node behaviour
 

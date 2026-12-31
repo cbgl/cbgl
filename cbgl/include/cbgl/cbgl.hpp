@@ -31,6 +31,8 @@
 #include <string>
 #include <vector>
 
+#include <Eigen/Core>
+
 #include <fsm_localisation/fsm_localisation.hpp>
 
 
@@ -140,6 +142,15 @@ struct ScoredPose
 struct Result
 {
   Pose pose;
+
+  /**
+   * @brief The covariance of `pose` over x, y and heading, in metres and
+   * radians squared: the winner's curvature widened by the spread of the
+   * refined survivors about it. Without refinement, the curvature alone, at
+   * the best candidate of the sift. None unless the matcher's settings ask
+   * for an estimate.
+   */
+  std::optional<Eigen::Matrix3d> covariance;
 
   double execution_time{0.0};
 

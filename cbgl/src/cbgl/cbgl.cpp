@@ -30,29 +30,32 @@
 #include <exception>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <random>
 #include <thread>
 #include <utility>
+
+#include <fsm_localisation/match_covariance.hpp>
 
 namespace cbgl
 {
 namespace
 {
 /**
- * @brief What refining a whole set of survivors amounts to: the corrected pose
- * of every survivor the refinement accepted, and how many it refused, counted
- * by the reason it gave.
+ * @brief What refining a whole set of survivors amounts to: the correction of
+ * every survivor the refinement accepted, and how many it refused, counted by
+ * the reason it gave.
  */
 struct Refinement
 {
-  std::vector<Pose> corrected;
+  std::vector<fsm_localisation::CorrectionResult> corrections;
 
   std::map<fsm_localisation::CorrectionError, unsigned int> refusals;
 };
 
 /**
- * @brief The corrected pose of every survivor the matcher accepted, and how
- * many it refused, by reason.
+ * @brief The correction of every survivor the matcher accepted, and how many
+ * it refused, by reason.
  * @details Refinement is not asked to run concurrently, `top_k_caers` being
  * small enough that there is nothing to gain from splitting it the way the
  * sift is.
@@ -76,12 +79,107 @@ Refinement correctedPosesOf(std::span<const ScoredPose> survivors,
         scan, survivor.pose, range_max, aperture, first_ray_angle);
 
     if (result.has_value())
-      refinement.corrected.push_back(result->corrected);
+      refinement.corrections.push_back(*result);
     else
       refinement.refusals[result.error()]++;
   }
 
   return refinement;
+}
+
+/**
+ * @brief The winner's curvature covariance widened by the spread of the
+ * refined survivors about the winner.
+ * @param rescored each refined survivor's corrected pose and its `caer`.
+ * @param curvature the covariance of the winner's correction.
+ * @param winner the index of the winner in `rescored`.
+ * @param rays the ray count of the reduced scan.
+ * @param scale_factor the fitted factor the curvature covariance carries.
+ * @return the widened covariance over x, y and heading.
+ * @details Each survivor weighs
+ * `exp(-(caer_j - caer_w) / (scale_factor * scale * rays))` against the
+ * winner's weight of one. Survivors are taken in order of their score, and a
+ * survivor whose pose lies within one step of the curvature, along each axis,
+ * of a pose already counted is not counted again. The spread is the sum of
+ * each counted survivor's squared offset from the winner, heading wrapped,
+ * at its weight over the sum of the weights.
+ */
+Eigen::Matrix3d spreadCovarianceOf(std::span<const ScoredPose> rescored,
+  const fsm_localisation::CurvatureCovariance& curvature,
+  const std::size_t winner, const std::size_t rays, const double scale_factor)
+{
+  std::vector<std::size_t> order(rescored.size());
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  std::ranges::stable_sort(order, {},
+    [rescored](const std::size_t i) { return rescored[i].score; });
+
+  const Pose& best = rescored[winner].pose;
+  const double best_score = rescored[winner].score;
+  const double temperature =
+    scale_factor * curvature.scale * static_cast<double>(rays);
+
+  const auto offsetOf = [&best](const Pose& pose)
+  {
+    return Eigen::Vector3d(pose.x - best.x, pose.y - best.y,
+      FSM::Utils::wrapAngle(pose.t - best.t));
+  };
+
+  std::vector<Pose> counted;
+  Eigen::Matrix3d weighted = Eigen::Matrix3d::Zero();
+  double total_weight = 0.0;
+
+  for (const std::size_t i : order)
+  {
+    const Pose& pose = rescored[i].pose;
+
+    const bool repeated = std::ranges::any_of(counted,
+      [&curvature, &pose](const Pose& other)
+      {
+        return std::abs(pose.x - other.x) <= curvature.step_xy
+          && std::abs(pose.y - other.y) <= curvature.step_xy
+          && std::abs(FSM::Utils::wrapAngle(pose.t - other.t))
+            <= curvature.step_heading;
+      });
+
+    if (repeated)
+      continue;
+
+    counted.push_back(pose);
+
+    const double weight =
+      std::exp(-(rescored[i].score - best_score) / temperature);
+    const Eigen::Vector3d offset = offsetOf(pose);
+
+    weighted += weight * offset * offset.transpose();
+    total_weight += weight;
+  }
+
+  return curvature.covariance + weighted / total_weight;
+}
+
+/**
+ * @brief The curvature covariance over x, y and heading at the sift's best
+ * candidate.
+ * @param scan the reduced scan, whose missing readings are filled here as
+ * the matcher fills them.
+ * @details The candidate is not refined, so this is the only curvature a run
+ * without refinement takes. It costs 13 casts at most. The steps and the
+ * settings are those of a refinement's own estimate. The ray search chooses
+ * how a ring is cast into, and a grid does not read it.
+ */
+Eigen::Matrix3d siftedCovarianceOf(const Pose& candidate,
+  std::span<const double> scan, const double range_max, const double aperture,
+  const FSM::GridReference& map, const fsm_localisation::Parameters& matcher)
+{
+  const FSM::Reference reference(map, range_max, aperture,
+    FSM::windowStartOf(scan.size(), aperture));
+
+  return fsm_localisation::estimateCurvatureCovariance(
+    FSM::DatasetUtils::interpolateRanges(scan), candidate, reference,
+    FSM::RaySearch::angular,
+    fsm_localisation::kCurvatureStepCells * map.resolution(),
+    matcher.max_uncertainty_xy, matcher.max_uncertainty_t,
+    matcher.map_covariance_scale).covariance;
 }
 
 /**
@@ -99,6 +197,7 @@ Refinement correctedPosesOf(std::span<const ScoredPose> survivors,
  * refined paths would report every survivor refused.
  */
 std::expected<Result, Error> unrefinedResult(std::vector<ScoredPose> scored,
+  const std::optional<Eigen::Matrix3d>& covariance,
   const std::size_t num_candidates,
   const std::chrono::steady_clock::time_point started)
 {
@@ -111,6 +210,7 @@ std::expected<Result, Error> unrefinedResult(std::vector<ScoredPose> scored,
 
   return Result{
     .pose = winner,
+    .covariance = covariance,
     .execution_time = std::chrono::duration<double>(
       std::chrono::steady_clock::now() - started).count(),
     .num_candidates = num_candidates,
@@ -582,24 +682,35 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
   std::ranges::sort(scored, {}, &ScoredPose::score);
 
   if (!parameters_.refine)
-    return unrefinedResult(scored, num_candidates, started);
+  {
+    const std::optional<Eigen::Matrix3d> covariance =
+      parameters_.matcher.estimate_map_covariance
+      ? std::optional<Eigen::Matrix3d>(siftedCovarianceOf(
+          scored.front().pose, *reduced, range_max, aperture, *map_,
+          parameters_.matcher))
+      : std::nullopt;
+
+    return unrefinedResult(scored, covariance, num_candidates, started);
+  }
 
   const Refinement refinement =
     correctedPosesOf(scored, *reduced, range_max, aperture, corrector_);
 
-  if (refinement.corrected.empty())
+  if (refinement.corrections.empty())
     return std::unexpected(Error{
       .reason = Error::Reason::every_survivor_refused,
       .refusals = refinement.refusals});
 
   std::vector<ScoredPose> rescored;
-  rescored.reserve(refinement.corrected.size());
+  rescored.reserve(refinement.corrections.size());
 
   const std::size_t panoramic = FSM::panoramicRaysOf(reduced->size(), aperture);
   const std::size_t prefix = FSM::windowPrefixOf(panoramic, reduced->size());
 
-  for (const Pose& pose : refinement.corrected)
+  for (const fsm_localisation::CorrectionResult& correction :
+       refinement.corrections)
   {
+    const Pose& pose = correction.corrected;
     const std::vector<double> cast = map_->ranges(
       pose, static_cast<unsigned int>(panoramic), range_max);
 
@@ -616,8 +727,20 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
       .reason = Error::Reason::no_scorable_pose,
       .refusals = refinement.refusals});
 
+  const std::size_t winner_index =
+    static_cast<std::size_t>(std::distance(rescored.begin(), winner));
+  const std::optional<fsm_localisation::CurvatureCovariance>& curvature =
+    refinement.corrections[winner_index].covariance;
+
+  const std::optional<Eigen::Matrix3d> covariance = curvature.has_value()
+    ? std::optional<Eigen::Matrix3d>(spreadCovarianceOf(rescored, *curvature,
+        winner_index, reduced->size(),
+        parameters_.matcher.map_covariance_scale))
+    : std::nullopt;
+
   return Result{
     .pose = winner->pose,
+    .covariance = covariance,
     .execution_time = std::chrono::duration<double>(
       std::chrono::steady_clock::now() - started).count(),
     .num_candidates = num_candidates,

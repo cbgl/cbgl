@@ -220,7 +220,16 @@ std::vector<Setting> everySetting()
 
     Setting{.name = "initial_cov_xx", .value = rclcpp::ParameterValue(0.05)},
     Setting{.name = "initial_cov_yy", .value = rclcpp::ParameterValue(0.05)},
-    Setting{.name = "initial_cov_aa", .value = rclcpp::ParameterValue(0.06854)}};
+    Setting{.name = "initial_cov_aa", .value = rclcpp::ParameterValue(0.06854)},
+
+    Setting{.name = "covariance_source",
+      .value = rclcpp::ParameterValue(std::string("fixed"))},
+    Setting{.name = "map_covariance_scale",
+      .value = rclcpp::ParameterValue(1.0)},
+    Setting{.name = "max_uncertainty_xy",
+      .value = rclcpp::ParameterValue(1.2)},
+    Setting{.name = "max_uncertainty_t",
+      .value = rclcpp::ParameterValue(0.786)}};
 }
 
 /**
