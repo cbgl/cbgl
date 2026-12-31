@@ -225,7 +225,7 @@ std::vector<Setting> everySetting()
     Setting{.name = "covariance_source",
       .value = rclcpp::ParameterValue(std::string("fixed"))},
     Setting{.name = "map_covariance_scale",
-      .value = rclcpp::ParameterValue(1.0)},
+      .value = rclcpp::ParameterValue(3500.0)},
     Setting{.name = "max_uncertainty_xy",
       .value = rclcpp::ParameterValue(1.2)},
     Setting{.name = "max_uncertainty_t",

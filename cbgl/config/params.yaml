@@ -310,22 +310,27 @@
     # "fixed" publishes the three numbers above. "estimate" publishes a
     # covariance estimated from the match of the answer. It grows in a
     # direction that the map does not constrain, and it grows when other
-    # survivors fit nearly as well as the answer but stand far from it.
+    # survivors stand far from the answer, even when they fit worse.
     # With refinement_method at "none", use "fixed". The estimate is then made
     # at the best candidate of the sift, and it leaves out how far that
-    # candidate may stand from the right pose, so it is far too small.
+    # candidate may stand from the right pose. The scale below was not fitted
+    # for that case.
     # The estimate is not checked against a real robot yet, which is why
     # "fixed" is shipped.
     covariance_source: "fixed"
 
-    # The factor that the estimated covariance is multiplied by. 1.0 until it
-    # is fitted against a real robot.
-    map_covariance_scale: 1.0
+    # The factor that the estimated covariance is multiplied by. 3500 was
+    # fitted with the corrections of fsm_localisation on the recording of one
+    # robot, so that 95 per cent of them lay inside the 95 per cent ellipse of
+    # their covariance. With 1 the covariance is far too small. A larger factor
+    # also lets survivors that fit worse count for more.
+    map_covariance_scale: 3500.0
 
-    # The largest uncertainty of the estimate, in position in metres and in
-    # heading in radians. A direction in which the map does not constrain the
-    # answer takes a uniform spread of this half width. With 1.2, that is a
-    # standard deviation of about 0.69 m.
+    # The largest uncertainty that the match of the answer can give, in position
+    # in metres and in heading in radians. The spread of the other survivors is
+    # added to it and has no limit. A direction in which the map does not
+    # constrain the answer takes a uniform spread of this half width. With 1.2,
+    # that is a standard deviation of about 0.69 m.
     max_uncertainty_xy: 1.2
     max_uncertainty_t: 0.786
 

@@ -773,7 +773,7 @@ void Interface::declareParameters()
   declare_parameter("initial_cov_aa", 0.06854, readOnly());
 
   declare_parameter("covariance_source", "fixed", readOnly());
-  declare_parameter("map_covariance_scale", 1.0, readOnly());
+  declare_parameter("map_covariance_scale", 3500.0, readOnly());
   declare_parameter("max_uncertainty_xy", 1.2, readOnly());
   declare_parameter("max_uncertainty_t", 0.786, readOnly());
 }

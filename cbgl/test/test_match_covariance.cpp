@@ -116,6 +116,11 @@ const unsigned int kTopK = 2U;
 const unsigned int kSeed = 20260818U;
 
 /**
+ * @brief The scale of the estimate, at which the weights below are worked out.
+ */
+const double kUnscaled = 1.0;
+
+/**
  * @brief The matcher's settings, as the package's other localiser cases
  * take them. The bounds are in metres and radians.
  */
@@ -256,6 +261,7 @@ Parameters estimatingParameters()
   parameters.matcher.recover_on_failed_sift = true;
   parameters.matcher.occupancy_threshold = kOccupancyThreshold;
   parameters.matcher.estimate_map_covariance = true;
+  parameters.matcher.map_covariance_scale = kUnscaled;
 
   return parameters;
 }
