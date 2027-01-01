@@ -2,8 +2,9 @@
 Changelog for package cbgl_global_localisation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.1.0 (2027-01-01)
+------------------
+* Needs ``fsm_localisation`` 2.0.0 or newer, and the manifest says so.
 * **The published covariance changes by default.** Version 1.0.1 had no
   ``covariance_source`` and always published the three ``initial_cov``
   values. The node now has this setting, and its default, ``estimate``,
