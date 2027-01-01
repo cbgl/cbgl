@@ -258,14 +258,14 @@ The settings of the next table also belong to the matcher. You should not need t
 | `initial_cov_xx` | `0.05` |
 | `initial_cov_yy` | `0.05` |
 | `initial_cov_aa` | `0.06854` |
-| `covariance_source` | `fixed` |
+| `covariance_source` | `estimate` |
 | `map_covariance_scale` | `3500.0` |
 | `max_uncertainty_xy` | `1.2` |
 | `max_uncertainty_t` | `0.786` |
 
-`covariance_source` chooses what the answer is published with. `fixed` publishes the three `initial_cov` values. `estimate` publishes a covariance over x, y and heading that the node estimates from the match of the answer. That estimate grows in a direction the map does not constrain, and it grows when other survivors stand far from the answer, even when they fit worse. With `refinement_method` at `none`, use `fixed`. The estimate is then made at the best candidate of the sift, and it leaves out how far that candidate may stand from the right pose. The scale was not fitted for that case. `map_covariance_scale` multiplies the estimate, and a larger value also lets survivors that fit worse count for more. `max_uncertainty_xy`, in metres, and `max_uncertainty_t`, in radians, are the half widths of the uniform spread that a direction takes when the map does not constrain it. A value of zero or less is refused at start-up. `fixed` is the default, because on the recording of one robot the estimate was much larger than the error of most answers. [Covariance](doc/covariance.md) explains how the estimate is made and compares it with the errors of a real robot.
+`covariance_source` chooses what the answer is published with. `estimate`, the default, publishes a covariance over x, y and heading that the node estimates from the match of the answer. That estimate grows in a direction the map does not constrain, and it grows when other survivors stand far from the answer, even when they fit worse. `fixed` publishes the three `initial_cov` values, as the node did before it could estimate one. With `refinement_method` at `none`, use `fixed`. The estimate is then made at the best candidate of the sift, and it leaves out how far that candidate may stand from the right pose. The scale was not fitted for that case. `map_covariance_scale` multiplies the estimate, and a larger value also lets survivors that fit worse count for more. `max_uncertainty_xy`, in metres, and `max_uncertainty_t`, in radians, are the half widths of the uniform spread that a direction takes when the map does not constrain it. A value of zero or less is refused at start-up. On the recording of one robot, an rb1, the estimate was too cautious. The answers within 0.5 m of the logged pose had a median error of 3.2 cm and stated a median standard deviation of 50 cm, so a consumer trusts a right answer less than it could. [Covariance](doc/covariance.md) explains how the estimate is made and compares it with the errors of a real robot.
 
-The `initial_cov` values are not measured, and they are not an estimate of the uncertainty of this package. They are what a consumer such as amcl is seeded with, and the node publishes them exactly as they are set here.
+The `initial_cov` values are not measured, and they are not an estimate of the uncertainty of this package. They are what a consumer such as amcl is seeded with, and with `fixed` the node publishes them exactly as they are set here.
 
 ### Node behaviour
 

@@ -295,9 +295,9 @@
     # --------------------------------------------------------------------------
     # Covariance
     # --------------------------------------------------------------------------
-    # The covariance that the answer is published with, as the variance of x,
-    # of y and of the heading. For example, 0.05 for x is a standard deviation
-    # of about 0.22 m.
+    # The covariance that the answer is published with when covariance_source
+    # below is "fixed", as the variance of x, of y and of the heading. For
+    # example, 0.05 for x is a standard deviation of about 0.22 m.
     #
     # These numbers are not measured, and they do not say how uncertain this
     # package is. A reader of the answer, such as amcl, starts from them, and
@@ -306,19 +306,21 @@
     initial_cov_yy: 0.05
     initial_cov_aa: 0.06854
 
-    # Where the published covariance comes from: "fixed" or "estimate".
-    # "fixed" publishes the three numbers above. "estimate" publishes a
-    # covariance estimated from the match of the answer. It grows in a
-    # direction that the map does not constrain, and it grows when other
-    # survivors stand far from the answer, even when they fit worse.
+    # Where the published covariance comes from: "estimate" or "fixed".
+    # "estimate" publishes a covariance estimated from the match of the
+    # answer. It grows in a direction that the map does not constrain, and it
+    # grows when other survivors stand far from the answer, even when they fit
+    # worse. "fixed" publishes the three numbers above, as the node did before
+    # it could estimate one.
     # With refinement_method at "none", use "fixed". The estimate is then made
     # at the best candidate of the sift, and it leaves out how far that
     # candidate may stand from the right pose. The scale below was not fitted
     # for that case.
-    # "fixed" is shipped, because on the recording of one robot the estimate
-    # was much larger than the error of most answers. doc/covariance.md gives
+    # On the recording of one robot, an rb1, the estimate was too cautious.
+    # The answers within 0.5 m of the logged pose had a median error of 3.2 cm
+    # and stated a median standard deviation of 50 cm. doc/covariance.md gives
     # the figures.
-    covariance_source: "fixed"
+    covariance_source: "estimate"
 
     # The factor that the estimated covariance is multiplied by. 3500 was
     # fitted with the corrections of fsm_localisation on the recording of one

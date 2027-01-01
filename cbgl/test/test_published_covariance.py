@@ -21,17 +21,17 @@
 """
 Where the covariance of the published answer comes from.
 
-covariance_source chooses between the three configured numbers, which is the
-default, and the node's own estimate. test_node_behaviour covers a node given
-no source. This file launches six nodes on the same map, scan and seed, each
-answering on a topic of its own.
+covariance_source chooses between the node's own estimate, which is the
+default, and the three configured numbers. This file launches six nodes on the
+same map, scan and seed, each answering on a topic of its own.
 
-One node takes the fixed source and one the estimate, so that the two answers
-can be compared. One more takes the estimate with its sensor at the robot's
-origin, so that the covariance of the sensor pose can be read, and one takes
-the estimate without refinement. The last two refine a single survivor, one at
-the map covariance scale and one at twice it. With one survivor there is no
-spread, so the estimate is the curvature alone and scales with the setting.
+One node takes the fixed source and one is given no source, so that it takes
+the estimate by default and the two answers can be compared. One more takes
+the estimate with its sensor at the robot's origin, so that the covariance of
+the sensor pose can be read, and one takes the estimate without refinement.
+The last two refine a single survivor, one at the map covariance scale and one
+at twice it. With one survivor there is no spread, so the estimate is the
+curvature alone and scales with the setting.
 
 The covariance is a 6 by 6 array over x, y, z, roll, pitch and yaw, laid out
 row by row. The node estimates the block over x, y and yaw.
@@ -96,7 +96,7 @@ ESTIMATING = dict(CONFIGURED, covariance_source='estimate')
 
 NODES = {
     FIXED: dict(CONFIGURED, covariance_source='fixed'),
-    ESTIMATE: ESTIMATING,
+    ESTIMATE: CONFIGURED,
     CENTRED: dict(ESTIMATING, base_frame_id=SENSOR_FRAME),
     UNREFINED: dict(ESTIMATING, refinement_method='none'),
     SINGLE: dict(ESTIMATING, top_k_caers=SINGLE_SURVIVOR,
@@ -307,9 +307,9 @@ class TestPublishedCovariance(unittest.TestCase):
         self.assertAlmostEqual(covariance[7], COVARIANCE_YY)
         self.assertAlmostEqual(covariance[35], COVARIANCE_AA)
 
-    def test_the_estimate_source_publishes_an_estimate(self):
+    def test_the_default_source_publishes_an_estimate(self):
         """
-        Publish a symmetric covariance with no negative direction.
+        Publish a symmetric covariance with no negative direction by default.
 
         It is not the three configured numbers, which the node also holds.
         """

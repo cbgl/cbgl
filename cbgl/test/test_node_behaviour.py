@@ -118,7 +118,8 @@ def generate_test_description():
         executable='cbgl_interface_node',
         name='cbgl',
         output='screen',
-        parameters=[node_parameters(initial_cov_xx=COVARIANCE_XX,
+        parameters=[node_parameters(covariance_source='fixed',
+                                    initial_cov_xx=COVARIANCE_XX,
                                     initial_cov_yy=COVARIANCE_YY,
                                     initial_cov_aa=COVARIANCE_AA)],
     )

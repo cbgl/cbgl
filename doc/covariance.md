@@ -4,9 +4,9 @@ The node publishes its answer with a covariance, which says how uncertain the an
 
 ## Fixed or estimated
 
-With `covariance_source` at `fixed`, as shipped, the node publishes `initial_cov_xx`, `initial_cov_yy` and `initial_cov_aa` as they are set. They say nothing about the answer.
+With `covariance_source` at `fixed`, the node publishes `initial_cov_xx`, `initial_cov_yy` and `initial_cov_aa` as they are set. They say nothing about the answer.
 
-With `estimate`, the node publishes a covariance over x, y and heading. It is the sum of two parts.
+With `estimate`, the default, the node publishes a covariance over x, y and heading. It is the sum of two parts.
 
 * **How firmly the scan holds the answer.** `fsm_localisation` moves the refined answer a small step each way and measures how much worse the scan fits there. If the fit hardly changes in some direction, the variance in that direction is large. [Its own page on covariance](https://github.com/fourier-scan-matcher/fsm-localisation/blob/lyrical-devel/doc/covariance.md) gives the method.
 * **How far the other survivors stand.** A survivor that stands far from the answer is a second possible answer. Each refined survivor adds its squared distance from the answer, weighed by how well it fits. A larger scale lets survivors that fit worse count for more. In a symmetric room with two equally good answers half a turn apart, the heading variance grows by half of pi squared, which is a standard deviation of 127 degrees.
@@ -34,7 +34,7 @@ The scale was fitted with the corrections of `fsm_localisation` on the same reco
 
 **The estimate covers the errors, but it is far too wide for most answers.** The answers within 0.5 m of the logged pose have a median error of 3.2 cm and 0.6 degrees. They state a median standard deviation of 50 cm and 8 degrees. The likely reason is that the same scale also lets survivors with a poor fit count nearly in full (inferred). A run with a separate scale for the survivors would show whether that is so.
 
-So use `estimate` when the consumer must not trust a wrong answer. Of the 106 answers more than 0.5 m off, 78 per cent lie inside their ellipse. Keep `fixed` when the consumer only needs a seed.
+So `estimate` suits a consumer that must not trust a wrong answer. Of the 106 answers more than 0.5 m off, 78 per cent lie inside their ellipse. A consumer that reads the estimate trusts a right answer less than it could, because of the 3.2 cm against 50 cm above. Set `fixed` when the consumer only needs a seed.
 
 ## What it does not see
 

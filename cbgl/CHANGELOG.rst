@@ -4,11 +4,22 @@ Changelog for package cbgl_global_localisation
 
 Forthcoming
 -----------
-* Adds ``covariance_source``. ``fixed``, the default, publishes the three
-  ``initial_cov`` values, as before. ``estimate`` publishes a covariance over
-  x, y and heading that comes from the match of the answer, and that grows
-  when other survivors stand far away, even when they fit worse. The page
-  ``doc/covariance.md`` explains it.
+* **The published covariance changes by default.** Version 1.0.1 had no
+  ``covariance_source`` and always published the three ``initial_cov``
+  values. The node now has this setting, and its default, ``estimate``,
+  publishes a covariance estimated from the match instead. Set
+  ``covariance_source: fixed`` to get the old covariance back. A parameter
+  file from 1.0.1 does not name this setting, so its ``initial_cov`` values
+  are no longer published until you add that line. Add it too if
+  ``refinement_method`` is ``none``. This setting does not change the poses.
+  On the recording of one robot, an rb1, the estimate was too cautious. The
+  answers within 0.5 m of the logged pose had a median error of 3.2 cm and
+  stated a median standard deviation of 50 cm.
+* Adds ``covariance_source``. ``estimate``, the default, publishes a
+  covariance over x, y and heading that comes from the match of the answer,
+  and that grows when other survivors stand far away, even when they fit
+  worse. ``fixed`` publishes the three ``initial_cov`` values, as before. The
+  page ``doc/covariance.md`` explains it.
 * Adds ``map_covariance_scale``, 3500 by default, which multiplies the
   estimate. It was fitted with the corrections of ``fsm_localisation`` on the
   recording of one robot. ``doc/covariance.md`` gives the measured figures.
