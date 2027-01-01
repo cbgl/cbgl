@@ -88,7 +88,7 @@ struct Parameters
 {
   unsigned int da{32};
 
-  double dl{15.0};
+  double dl{40.0};
 
   /**
    * @brief Whether a survivor is refined at all.

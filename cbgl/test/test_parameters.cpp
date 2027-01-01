@@ -105,7 +105,7 @@ Parameters shippedParameters()
 {
   Parameters parameters;
 
-  parameters.dl = 15.0;
+  parameters.dl = 40.0;
   parameters.da = 32U;
   parameters.top_k_caers = 10U;
   parameters.rng_seed = 0U;
@@ -186,11 +186,11 @@ TEST(Validate, TheShippedParametersAreUsable)
   const Parameters parameters = shippedParameters();
 
   EXPECT_EQ(cbgl::validate(parameters), "")
-    << "these are the values this package's own configuration file ships, "
-    << "which are the values the ROS 1 package was run with and the values "
-    << "every comparison between the two builds is measured at. A refusal here "
-    << "means the shipped configuration cannot be launched. It was refused "
-    << "with: " << cbgl::validate(parameters);
+    << "these are the values this package's own configuration file ships. "
+    << "All but the density of 40 are the values the ROS 1 package was run "
+    << "with and every comparison between the two builds was measured at. "
+    << "A refusal here means the shipped configuration cannot be launched. "
+    << "It was refused with: " << cbgl::validate(parameters);
 }
 
 TEST_P(AcceptedParameters, ASettingInsideItsRangeIsAccepted)

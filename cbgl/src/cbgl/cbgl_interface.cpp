@@ -745,7 +745,7 @@ void Interface::declareParameters()
   declare_parameter("scan_qos_reliability", "reliable", readOnly());
   declare_parameter("scan_qos_depth", 1, readOnly());
 
-  declare_parameter("dl", 15.0, readOnly());
+  declare_parameter("dl", 40.0, readOnly());
   declare_parameter("da", 32, readOnly());
   declare_parameter("top_k_caers", 10, readOnly());
   declare_parameter("rng_seed", 0, readOnly());

@@ -21,20 +21,24 @@ With `refinement_method` at `none`, the node estimates the first part at the bes
 
 ## What a real robot showed
 
-The estimate was checked on a recording of one real robot, an rb1. It is 564 s long, with a 268 degree scanner of 1073 rays and a map of 1 cm cells. The node's method localised every 5th logged pose from nothing, 1334 times, at the shipped settings. The reference was the pose that AMCL logged on the robot. Half of the answers lie within 3.4 cm of the logged pose, and 106 of the 1334 lie more than 0.5 m from it.
+The estimate was checked on a recording of one real robot, an rb1. It is 564 s long, with a 268 degree scanner of 1073 rays and a map of 1 cm cells. The node's method localised every 10th logged pose from nothing, 667 times. It did so once at the shipped density, `dl: 40.0`, and once at `dl: 15.0`, which was the default before. The reference was the pose that AMCL logged on the robot.
 
-If a covariance is right, 95 per cent of the answers lie inside the 95 per cent ellipse of their own covariance, jointly in position and heading. The figures below cover all answers (measured).
+If a covariance is right, 95 per cent of the answers lie inside the 95 per cent ellipse of their own covariance, jointly in position and heading. In the table, "inside" means inside that ellipse, and every figure is measured.
 
-| `map_covariance_scale` | Inside | Median standard deviation, the larger of x and y |
+| | `dl: 40.0`, the default | `dl: 15.0` |
 | --- | --- | --- |
-| 1 | 0.1 per cent | 0.1 cm |
-| 3500, the default | 97.2 per cent | 61 cm |
+| Answers within 0.5 m of the logged pose | 94.5 per cent | 92.5 per cent |
+| Median error of those answers | 3.1 cm and 0.6 degrees | 3.1 cm and 0.6 degrees |
+| Median standard deviation of those answers, the larger of x and y, and the heading | 9.8 cm and 1.9 degrees | 50 cm and 7.7 degrees |
+| All answers, inside | 96.6 per cent | 97.2 per cent |
+| All answers in the second half of the recording, inside | 97.7 per cent | 96.8 per cent |
+| Answers more than 0.5 m off, inside | 84 per cent of 37 | 74 per cent of 50 |
 
-The scale was fitted with the corrections of `fsm_localisation` on the same recording. These runs used 3467, which is the fitted value before it was rounded.
+The scale was fitted with the corrections of `fsm_localisation` on the first half of the same recording, so the second half is the check. These runs used 3467, which is the fitted value before it was rounded to 3500. With the scale at 1, almost no answer lies inside. [Covariance, for maintainers](covariance_maintenance.md#measurements-on-a-real-robot) gives those figures.
 
-**The estimate covers the errors, but it is far too wide for most answers.** The answers within 0.5 m of the logged pose have a median error of 3.2 cm and 0.6 degrees. They state a median standard deviation of 50 cm and 8 degrees. The likely reason is that the same scale also lets survivors with a poor fit count nearly in full (inferred). A run with a separate scale for the survivors would show whether that is so.
+**The estimate covers the errors at both densities, and it is much narrower at the default one.** At `dl: 40.0`, the median standard deviation of an answer within 0.5 m is about three times its median error. At `dl: 15.0` it is about sixteen times. The same scale also lets survivors with a poor fit count nearly in full, and that is the likely reason why the estimate is still wider than the error (inferred). A run with a separate scale for the survivors would show whether that is so.
 
-So `estimate` suits a consumer that must not trust a wrong answer. Of the 106 answers more than 0.5 m off, 78 per cent lie inside their ellipse. A consumer that reads the estimate trusts a right answer less than it could, because of the 3.2 cm against 50 cm above. Set `fixed` when the consumer only needs a seed.
+So `estimate` suits a consumer that must not trust a wrong answer. Set `fixed` when the consumer only needs a seed.
 
 ## What it does not see
 

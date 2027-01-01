@@ -12,9 +12,18 @@ Forthcoming
   file from 1.0.1 does not name this setting, so its ``initial_cov`` values
   are no longer published until you add that line. Add it too if
   ``refinement_method`` is ``none``. This setting does not change the poses.
-  On the recording of one robot, an rb1, the estimate was too cautious. The
-  answers within 0.5 m of the logged pose had a median error of 3.2 cm and
-  stated a median standard deviation of 50 cm.
+  On the recording of one robot, an rb1, the answers within 0.5 m of the
+  logged pose had a median error of 3.1 cm and stated a median standard
+  deviation of 9.8 cm. At ``dl: 15.0``, which a parameter file from 1.0.1
+  sets, they stated 50 cm.
+* **The default density of hypotheses goes from 15 to 40.** ``dl`` now
+  defaults to ``40.0`` in the node and in ``params.yaml``, so a run draws more
+  positions for each square metre of free space. The published pose can
+  change. Of 1200 simulated scans on five maps, 80.6 % were localised at 40
+  and 78.0 % at 15. A run takes longer. On one thread it took about 2.2 times
+  as long, from 1.7 times in a small room to 2.6 times in a large hall. Set
+  ``dl: 15.0`` to get the old density back. A parameter file from 1.0.1
+  already sets it, so a node started with that file keeps the old density.
 * Adds ``covariance_source``. ``estimate``, the default, publishes a
   covariance over x, y and heading that comes from the match of the answer,
   and that grows when other survivors stand far away, even when they fit
@@ -30,7 +39,7 @@ Forthcoming
 * Adds ``covariance`` to the ``Result`` of the library.
 * Rewrites the comments of ``params.yaml`` in plain words. Each comment says
   what the setting does and gives an example with numbers. The top of the file
-  lists the four steps of the method. No value changes.
+  lists the four steps of the method. This rewrite changes no value.
 * Moves seven settings of the matcher to the end of the file, with a note that
   a user does not have to change them. They are ``min_magnification_size``,
   ``max_magnification_size``, ``max_counter``, ``ray_search``,

@@ -31,4 +31,17 @@ The recording is the one of the [Covariance](covariance.md#what-a-real-robot-sho
 | 3467 | first | 638 | 97.2 | 97.2 | 98.6 |
 | 3467 | second | 696 | 97.3 | 98.1 | 98.9 |
 
+The table above was measured on every 5th logged pose, 1334 in all, at `dl: 15.0`, which was the default then. The table below compares the two densities on every 10th logged pose, 667 in all, at the scale 3467 and on one thread.
+
+| `dl` | Answers | Number | Joint | Position | Heading |
+| --- | --- | --- | --- | --- | --- |
+| 40 | first half | 319 | 95.3 | 96.9 | 97.2 |
+| 40 | second half | 348 | 97.7 | 99.1 | 97.7 |
+| 40 | within 0.5 m | 630 | 97.3 | 98.4 | 98.1 |
+| 40 | more than 0.5 m off | 37 | 83.8 | 91.9 | 86.5 |
+| 15 | first half | 319 | 97.5 | 97.2 | 98.4 |
+| 15 | second half | 348 | 96.8 | 98.3 | 98.9 |
+| 15 | within 0.5 m | 617 | 99.0 | 98.9 | 99.2 |
+| 15 | more than 0.5 m off | 50 | 74.0 | 84.0 | 92.0 |
+
 The weight of a survivor divides by `a * s * N`. On this recording `s * N` is at least the smallest position step, 2 cm, so at a scale of 3500 the divisor is at least 70 m. A survivor that fits 5 cm worse on each of the 1073 rays then still weighs at least 0.46 (derived).

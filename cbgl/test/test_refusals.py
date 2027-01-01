@@ -402,16 +402,16 @@ class TestEveryRefusalTheNodeDecides(unittest.TestCase):
 
         **The overlap is sized from a measurement rather than hoped for.** Timed
         through this very service in the container this suite runs in: on the
-        fixture room at the density this package ships, a run answers in 0.345 s
-        the first time and 0.047 s warm, over 2656 candidates. This node is
-        launched at ten times that density, which is the 834 hypotheses the
-        shipped density would draw from a room ten times this one, and it refines
-        1500 survivors of them on a single thread. That run was measured at 9.46 s
-        cold and 8.85 s warm. The second request is sent 0.5 s in, which is a
-        margin of about seventeen times against the warmer figure. The margin is
-        a ratio, so a faster machine shortens the run and the delay together and
-        a loaded one lengthens both; it is not a race that a quick container
-        wins.
+        fixture room at a density of 15, which this suite launches at, a run
+        answers in 0.345 s the first time and 0.047 s warm, over 2656
+        candidates. This node is launched at ten times that density, which is
+        the 834 hypotheses a density of 15 would draw from a room ten times this
+        one, and it refines 1500 survivors of them on a single thread. That run
+        was measured at 9.46 s cold and 8.85 s warm. The second request is
+        sent 0.5 s in, which is a margin of about seventeen times against the
+        warmer figure. The margin is a ratio, so a faster machine shortens the
+        run and the delay together and a loaded one lengthens both; it is not a
+        race that a quick container wins.
 
         Which of the two is refused is not asserted, only that exactly one was.
         Both requests are in flight at once and either could be the one the node

@@ -104,10 +104,10 @@
  * by in that case is how much space a pose can see, which is pinned so that a
  * later decision to treat it differently is a decision rather than an accident.
  * **What the density is set to.** Fifteen hypothesis positions per square metre
- * of free space, which is what the package ships. The room is the same at both
- * cell sizes and so is its free area, so the same density draws the same number
- * of hypotheses at either resolution and the two cases differ in the map's
- * resolution and in nothing else.
+ * of free space, which the package shipped until its default became forty. The
+ * room is the same at both cell sizes and so is its free area, so the same
+ * density draws the same number of hypotheses at either resolution and the two
+ * cases differ in the map's resolution and in nothing else.
  */
 
 #include <gtest/gtest.h>

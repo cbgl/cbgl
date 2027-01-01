@@ -181,14 +181,14 @@
     # apart.
     #
     # The sift scores every position at every heading. For example, a room
-    # with 5.5 square metres of free space gives about 83 positions and
-    # 83 * 32 = 2656 candidates. A hall with 1000 square metres of free space
-    # gives 480000 candidates at the same values.
+    # with 5.5 square metres of free space gives about 220 positions and
+    # 220 * 32 = 7040 candidates. A hall with 1000 square metres of free space
+    # gives 1280000 candidates at the same values.
     #
     # Higher values raise the chance that a candidate lies near the true pose,
-    # and they take more time. Write dl with a decimal point, as 15.0 and not
-    # as 15.
-    dl: 15.0
+    # and they take more time. Write dl with a decimal point, as 40.0 and not
+    # as 40.
+    dl: 40.0
     da: 32
 
     # How many of the scored candidates survive the sift and are refined. The
@@ -316,10 +316,10 @@
     # at the best candidate of the sift, and it leaves out how far that
     # candidate may stand from the right pose. The scale below was not fitted
     # for that case.
-    # On the recording of one robot, an rb1, the estimate was too cautious.
-    # The answers within 0.5 m of the logged pose had a median error of 3.2 cm
-    # and stated a median standard deviation of 50 cm. doc/covariance.md gives
-    # the figures.
+    # On the recording of one robot, an rb1, the answers within 0.5 m of the
+    # logged pose had a median error of 3.1 cm and stated a median standard
+    # deviation of 9.8 cm. With dl at 15.0 they stated 50 cm.
+    # doc/covariance.md gives the figures.
     covariance_source: "estimate"
 
     # The factor that the estimated covariance is multiplied by. 3500 was

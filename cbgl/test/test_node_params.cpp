@@ -187,7 +187,7 @@ std::vector<Setting> everySetting()
       .value = rclcpp::ParameterValue(std::string("reliable"))},
     Setting{.name = "scan_qos_depth", .value = rclcpp::ParameterValue(1)},
 
-    Setting{.name = "dl", .value = rclcpp::ParameterValue(15.0)},
+    Setting{.name = "dl", .value = rclcpp::ParameterValue(40.0)},
     Setting{.name = "da", .value = rclcpp::ParameterValue(32)},
     Setting{.name = "top_k_caers", .value = rclcpp::ParameterValue(10)},
     Setting{.name = "rng_seed", .value = rclcpp::ParameterValue(0)},

@@ -59,7 +59,7 @@ from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
 
 @pytest.mark.launch_test
 def generate_test_description():
-    """Launch one node, configured as this package ships it."""
+    """Launch one node, configured as the node level tests configure it."""
     node = launch_ros.actions.Node(
         package='cbgl_global_localisation',
         executable='cbgl_interface_node',
