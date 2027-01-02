@@ -129,6 +129,8 @@
 #include <vector>
 
 #include "cbgl/cbgl.hpp"
+#include "cbgl/free_space.hpp"
+#include "cbgl/truncated_squares.hpp"
 #include "fsm_localisation/occupancy_grid_map.hpp"
 
 namespace
@@ -136,6 +138,7 @@ namespace
 using cbgl::Error;
 using cbgl::FreeSpace;
 using cbgl::Localiser;
+using cbgl::Metric;
 using cbgl::Parameters;
 using cbgl::Point;
 using cbgl::Pose;
@@ -261,6 +264,76 @@ const SeamCase kSeamCases[] = {
     .matcher = CorrectionError::scan_too_short}};
 
 /**
+ * @brief A metric, and the survivors recorded with it for the first scan of the
+ * fixture on the coarse grid, in ranking order.
+ */
+struct MetricCase
+{
+  const char* label{""};
+  Metric metric{Metric::caer};
+  std::vector<ScoredPose> survivors;
+};
+
+const MetricCase kMetricCases[] = {
+  MetricCase{.label = "caer", .metric = Metric::caer, .survivors = {
+    ScoredPose{.pose = {.x = 0.9, .y = 0.9, .t = 0.370263082},
+      .score = 38.258217232},
+    ScoredPose{.pose = {.x = 0.9, .y = 0.9, .t = 0.562249300},
+      .score = 55.483262843},
+    ScoredPose{.pose = {.x = 0.9, .y = 0.7, .t = 0.599471208},
+      .score = 60.454086937},
+    ScoredPose{.pose = {.x = 0.9, .y = 1.1, .t = 0.243276664},
+      .score = 61.093227911},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.254374075},
+      .score = 65.876900254},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.218793056},
+      .score = 66.112258176},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.197144963},
+      .score = 66.894139759},
+    ScoredPose{.pose = {.x = 0.9, .y = 0.9, .t = 0.178276865},
+      .score = 67.439073422},
+    ScoredPose{.pose = {.x = 1.1, .y = 0.7, .t = 0.609676730},
+      .score = 67.489292037},
+    ScoredPose{.pose = {.x = 2.3, .y = 1.3, .t = -2.788491917},
+      .score = 67.712435940}}},
+  MetricCase{.label = "truncated_squares",
+    .metric = Metric::truncated_squares, .survivors = {
+    ScoredPose{.pose = {.x = 0.9, .y = 0.9, .t = 0.370263082},
+      .score = 0.015669571021},
+    ScoredPose{.pose = {.x = 0.9, .y = 0.9, .t = 0.562249300},
+      .score = 0.041717993593},
+    ScoredPose{.pose = {.x = 0.9, .y = 1.1, .t = 0.243276664},
+      .score = 0.043388750075},
+    ScoredPose{.pose = {.x = 0.9, .y = 0.7, .t = 0.599471208},
+      .score = 0.046566619157},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.254374075},
+      .score = 0.049861965795},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.218793056},
+      .score = 0.050578282519},
+    ScoredPose{.pose = {.x = 1.1, .y = 0.7, .t = 0.609676730},
+      .score = 0.051572147965},
+    ScoredPose{.pose = {.x = 0.7, .y = 1.1, .t = 0.197144963},
+      .score = 0.052728439669},
+    ScoredPose{.pose = {.x = 1.1, .y = 0.7, .t = 0.622935315},
+      .score = 0.054055856893},
+    ScoredPose{.pose = {.x = 2.3, .y = 1.3, .t = -2.788491917},
+      .score = 0.057327849953}}}};
+
+/**
+ * @brief The density and the seed that the survivors were recorded with.
+ */
+const double kRecordedDensity = 40.0;
+const unsigned int kRecordedSeed = 3U;
+
+/**
+ * @brief How far a survivor may lie from the recorded one: in metres along x
+ * and y and in radians, and as a share of the score.
+ * `doc/metric_maintenance.md` derives both.
+ */
+const double kRecordedPoseTolerance = 1.0e-6;
+const double kRecordedScoreTolerance = 1.0e-5;
+
+/**
  * @brief The side of one cell of the stub references, in metres.
  */
 const double kStubResolution = 0.05;
@@ -339,11 +412,61 @@ private:
   const std::vector<double> cast_;
 };
 
+/**
+ * @brief How far apart the places of `FreeEverywhereCastingByPlace` lie, in
+ * metres, which is more than the matcher may move a pose.
+ */
+const double kPlaceSpacing = 100.0;
+
+/**
+ * @brief A reference that calls every position free and casts one of the casts
+ * it was built with, the one of the place nearest to the pose. Place `i` lies
+ * at an x of `i * kPlaceSpacing`.
+ * @details The refinement may move a pose within its place, and the cast of the
+ * pose stays the one that the case gave it.
+ */
+class FreeEverywhereCastingByPlace : public FSM::GridReference
+{
+public:
+  explicit FreeEverywhereCastingByPlace(std::vector<std::vector<double>> casts)
+  : casts_(std::move(casts))
+  {
+  }
+
+  static std::size_t placeOf(const double x)
+  {
+    return static_cast<std::size_t>(std::lround(x / kPlaceSpacing));
+  }
+
+  bool isFree(const double, const double) const noexcept override
+  {
+    return true;
+  }
+
+  std::vector<double> ranges(const FSM::Pose& pose, const unsigned int,
+    const double) const override
+  {
+    return casts_.at(placeOf(pose.x));
+  }
+
+  double resolution() const noexcept override
+  {
+    return kStubResolution;
+  }
+
+private:
+  const std::vector<std::vector<double>> casts_;
+};
+
 class LocaliserOnAFineGrid : public testing::TestWithParam<GridCase>
 {
 };
 
 class LocaliserOnEveryGrid : public testing::TestWithParam<GridCase>
+{
+};
+
+class LocaliserUnderEveryMetric : public testing::TestWithParam<MetricCase>
 {
 };
 
@@ -537,6 +660,11 @@ std::vector<Pose> readTruth(const std::string& name)
   return poses;
 }
 
+std::string metricCaseSuffix(const testing::TestParamInfo<MetricCase>& info)
+{
+  return info.param.label;
+}
+
 std::string seamCaseSuffix(const testing::TestParamInfo<SeamCase>& info)
 {
   return info.param.label;
@@ -616,6 +744,84 @@ Pose worldFromRoom(const OccupancyGridMap& map, const double origin_yaw,
     .t = fmod(room.t + origin_yaw + 5*M_PI, 2*M_PI) - M_PI};
 }
 
+}
+
+/**
+ * @brief The refined survivors are compared at one limit, that of the survivor
+ * with the smallest median difference.
+ * @details Three survivors, each with a difference on most rays and a larger
+ * one on the rest. The second wins at the shared limit. The first wins when
+ * each survivor has its own limit, and when all have the limit of the largest
+ * median, which is that of the third. The winner under each rule is worked out
+ * here.
+ */
+TEST(Localiser, TheChoiceComparesTheSurvivorsAtTheSmallestLimit)
+{
+  struct Differences
+  {
+    double on_most_rays{0.0};
+    double on_the_rest{0.0};
+    std::size_t rest{0};
+  };
+
+  const double range = 5.0;
+  const std::vector<Differences> survivors{
+    {.on_most_rays = 0.01, .on_the_rest = 0.1, .rest = 144U},
+    {.on_most_rays = 0.015, .on_the_rest = 1.0, .rest = 72U},
+    {.on_most_rays = 2.0, .on_the_rest = 2.0, .rest = 0U}};
+
+  const std::vector<double> measured(kRayCount, range);
+  std::vector<std::vector<double>> casts;
+  std::vector<Pose> hypotheses;
+  std::vector<double> limits;
+
+  for (const Differences& differences : survivors)
+  {
+    std::vector<double> cast(kRayCount, range + differences.on_most_rays);
+    std::fill_n(cast.begin(), differences.rest,
+      range + differences.on_the_rest);
+
+    hypotheses.push_back(Pose{
+      .x = static_cast<double>(casts.size()) * kPlaceSpacing,
+      .y = 0.0, .t = 0.0});
+    limits.push_back(cbgl::truncationLimitOf(differences.on_most_rays));
+    casts.push_back(std::move(cast));
+  }
+
+  const auto winnerAt = [&](const auto& limit_of)
+  {
+    std::vector<double> scores;
+    for (std::size_t i = 0; i < casts.size(); i++)
+      scores.push_back(
+        cbgl::truncatedSquares(measured, casts[i], limit_of(i)));
+
+    return std::distance(scores.begin(), std::ranges::min_element(scores));
+  };
+
+  const auto expected = winnerAt(
+    [&](const std::size_t) { return std::ranges::min(limits); });
+
+  ASSERT_NE(expected, winnerAt([&](const std::size_t i) { return limits[i]; }));
+  ASSERT_NE(expected, winnerAt(
+      [&](const std::size_t) { return std::ranges::max(limits); }));
+
+  Parameters parameters =
+    parametersOf(static_cast<unsigned int>(survivors.size()));
+  parameters.da = 1U;
+  parameters.metric = Metric::truncated_squares;
+
+  const FreeSpace free_space{
+    .cells = {Point{.x = 0.0, .y = 0.0}}, .resolution = kStubResolution};
+  const Localiser localiser(parameters,
+    std::make_shared<const FreeEverywhereCastingByPlace>(casts), free_space);
+
+  const std::expected<Result, Error> result =
+    localiser.localise(measured, kRangeMax, hypotheses, kFullTurn, -M_PI);
+
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result->refusals.empty())
+    << "the matcher refused a survivor, so the choice was not among all three.";
+  EXPECT_EQ(FreeEverywhereCastingByPlace::placeOf(result->pose.x), expected);
 }
 
 /**
@@ -2380,6 +2586,49 @@ TEST_P(LocaliserOnEveryGrid, ATranslationBoundBelowACellSpendsTheRecoveryBudget)
 }
 
 /**
+ * @brief The sift keeps the recorded survivors under each metric. Those of
+ * `caer` come from version 1.1.0, which had no other metric, and those of
+ * `truncated_squares` from the program that the metric was first measured with.
+ */
+TEST_P(LocaliserUnderEveryMetric, TheSurvivorsAreTheRecordedOnes)
+{
+  const GridFixture fixture = readGrid("pillar_room_grid_coarse.csv");
+  const std::shared_ptr<const OccupancyGridMap> map = mapOf(fixture);
+  ASSERT_NE(map, nullptr);
+
+  const std::vector<std::vector<double>> scans = readScans(kScansFixture);
+  ASSERT_FALSE(scans.empty());
+
+  Parameters parameters = parametersOf(kTopK);
+  parameters.dl = kRecordedDensity;
+  parameters.metric = GetParam().metric;
+  parameters.refine = false;
+  parameters.rng_seed = kRecordedSeed;
+
+  const Localiser localiser(parameters, map, cbgl::freeSpaceOf(*map));
+  const std::expected<Result, Error> result =
+    localiser.localise(scans.front(), kRangeMax, kFullTurn, -M_PI);
+  ASSERT_TRUE(result.has_value());
+
+  const std::vector<ScoredPose>& recorded = GetParam().survivors;
+  ASSERT_EQ(result->survivors.size(), recorded.size());
+
+  for (std::size_t i = 0; i < recorded.size(); i++)
+  {
+    const ScoredPose& survivor = result->survivors[i];
+
+    EXPECT_NEAR(survivor.pose.x, recorded[i].pose.x, kRecordedPoseTolerance)
+      << "survivor " << i;
+    EXPECT_NEAR(survivor.pose.y, recorded[i].pose.y, kRecordedPoseTolerance)
+      << "survivor " << i;
+    EXPECT_LE(headingError(survivor.pose.t, recorded[i].pose.t),
+      kRecordedPoseTolerance) << "survivor " << i;
+    EXPECT_NEAR(survivor.score, recorded[i].score,
+      kRecordedScoreTolerance * recorded[i].score) << "survivor " << i;
+  }
+}
+
+/**
  * @brief The two scan refusals this library decides are the matcher's own
  * refusals under another name, and must stay that way.
  * @details A scan shorter than `size_scan`, and a scan carrying no usable range,
@@ -2460,6 +2709,10 @@ TEST_P(ScanRefusalSeam, AScanRefusedHereIsRefusedByTheMatcherForTheSameThing)
 INSTANTIATE_TEST_SUITE_P(
   AtFiveCentimetreCells, LocaliserOnAFineGrid,
   testing::ValuesIn(kFineGrids), gridCaseSuffix);
+
+INSTANTIATE_TEST_SUITE_P(
+  OverBothMetrics, LocaliserUnderEveryMetric,
+  testing::ValuesIn(kMetricCases), metricCaseSuffix);
 
 INSTANTIATE_TEST_SUITE_P(
   OverEveryFlavourTheSeamDecides, ScanRefusalSeam,

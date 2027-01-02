@@ -40,16 +40,24 @@
  * offsets. That weight would be a half if both answers fitted equally well.
  * They differ slightly after refinement, so it is worked out here from the
  * error each of them is left with.
+ * **Two metrics that disagree.** The room with the pillar, and a scan that is
+ * the first answer's on most of the rays on which the two answers differ and the
+ * mirrored answer's on the few on which they differ most. `truncated_squares`
+ * counts rays and takes the first answer. `caer` adds metres up and takes the
+ * mirrored one. The covariance stands about the first answer then, and the
+ * weights still come from `caer`.
  */
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include <Eigen/Core>
@@ -63,6 +71,7 @@ namespace
 using cbgl::Error;
 using cbgl::FreeSpace;
 using cbgl::Localiser;
+using cbgl::Metric;
 using cbgl::Parameters;
 using cbgl::Point;
 using cbgl::Pose;
@@ -134,6 +143,12 @@ const unsigned int kMaxRecoveries = 10U;
  * expected gain.
  */
 const double kGainRelativeTolerance = 0.01;
+
+/**
+ * @brief The share of the metres between the two answers' scans that the scan
+ * of the disagreeing metrics takes from the mirrored answer.
+ */
+const double kMirroredShare = 0.55;
 
 const Eigen::Index kHeading = 2;
 const Eigen::Index kPositionAxes = 2;
@@ -409,6 +424,94 @@ OtherAnswer otherAnswer()
       two.pose.y - one.pose.y)};
 }
 
+/**
+ * @brief The first answer's scan, with the mirrored answer's range on the rays
+ * where the two differ most, until those rays hold `kMirroredShare` of all the
+ * metres between the two scans.
+ */
+std::vector<double> scanTheMetricsDisagreeOn(const OccupancyGridMap& map)
+{
+  std::vector<double> measured =
+    map.ranges(firstAnswerIn(map), kRayCount, kRangeMax);
+  const std::vector<double> mirrored =
+    map.ranges(mirroredAnswerIn(map), kRayCount, kRangeMax);
+
+  std::vector<double> differences(kRayCount);
+  for (std::size_t i = 0; i < kRayCount; i++)
+    differences[i] = std::abs(measured[i] - mirrored[i]);
+
+  std::vector<std::size_t> order(kRayCount);
+  std::iota(order.begin(), order.end(), std::size_t{0});
+  std::ranges::stable_sort(order, std::ranges::greater{},
+    [&differences](const std::size_t i) { return differences[i]; });
+
+  double missing = kMirroredShare *
+    std::accumulate(differences.begin(), differences.end(), 0.0);
+
+  for (const std::size_t i : order)
+  {
+    if (missing <= 0.0)
+      break;
+
+    measured[i] = mirrored[i];
+    missing -= differences[i];
+  }
+
+  return measured;
+}
+
+}
+
+/**
+ * @brief Where the two metrics choose different answers, the covariance is
+ * taken about the answer of `truncated_squares` and `caer` weighs the other one;
+ * that weight is worked out here from the errors of the two answers.
+ */
+TEST(SurvivorSpread, CaerWeighsTheSurvivorsWhicheverMetricChose)
+{
+  const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom(true);
+  ASSERT_NE(map, nullptr);
+
+  const Pose first = firstAnswerIn(*map);
+  const Pose mirrored = mirroredAnswerIn(*map);
+  const std::vector<double> measured = scanTheMetricsDisagreeOn(*map);
+
+  const RefinedAnswer chosen = refinedFrom(first, measured, map);
+  const RefinedAnswer other = refinedFrom(mirrored, measured, map);
+
+  ASSERT_LT(other.error, chosen.error)
+    << "caer prefers the first answer too, so this case cannot tell which "
+    << "metric chose.";
+
+  Parameters parameters = estimatingParameters();
+  parameters.metric = Metric::truncated_squares;
+  const Localiser localiser(parameters, map, freeSpaceOfTheRoom(*map));
+
+  const std::vector<Pose> both{first, mirrored};
+  const std::vector<Pose> alone{first};
+  const std::expected<Result, Error> ambiguous =
+    localiser.localise(measured, kRangeMax, both, kFullTurn, -M_PI);
+  const std::expected<Result, Error> unambiguous =
+    localiser.localise(measured, kRangeMax, alone, kFullTurn, -M_PI);
+
+  ASSERT_TRUE(ambiguous.has_value());
+  ASSERT_TRUE(unambiguous.has_value());
+
+  EXPECT_EQ(ambiguous->pose.x, chosen.pose.x);
+  EXPECT_EQ(ambiguous->pose.y, chosen.pose.y);
+  EXPECT_EQ(ambiguous->pose.t, chosen.pose.t);
+
+  const double chosen_weight = std::exp(
+    -(chosen.error - other.error) / (chosen.scale * kRayCount));
+  const double turn =
+    FSM::Utils::wrapAngle(other.pose.t - chosen.pose.t);
+  const double expected_gain = turn * turn / (1.0 + chosen_weight);
+  const double gain = covarianceOf(*ambiguous)(kHeading, kHeading) -
+    covarianceOf(*unambiguous)(kHeading, kHeading);
+
+  EXPECT_NEAR(gain, expected_gain, kGainRelativeTolerance * expected_gain)
+    << "the answer that caer prefers weighs one and the chosen one weighs "
+    << chosen_weight << ".";
 }
 
 /**

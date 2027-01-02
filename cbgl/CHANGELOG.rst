@@ -2,6 +2,34 @@
 Changelog for package cbgl_global_localisation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Adds the setting ``metric``, which says how a candidate is compared with the
+  scan. ``caer``, the default, is the metric of every version before. It gives
+  the same answers as 1.1.0. ``truncated_squares`` limits how much a single
+  ray can count. Use it where the scan sees things that the map lacks, such as
+  people, vehicles or pallets. Any other value is refused at start-up. Of
+  12000 simulated scans with boxes that the map lacks, ``truncated_squares``
+  localised 77.8 % and ``caer`` 63.6 %. Of 12000 without boxes it localised
+  97.2 % and ``caer`` 98.4 %. On the recording of one robot, an rb1, it showed
+  no gain: 94.3 % against 94.5 % of 667 scans. It takes longer than
+  ``caer``. On one thread it took 1.07 times as long on simulated scans of
+  360 rays in a turn, and 1.30 times as long on 8 scans of the rb1, which has
+  1073 rays. ``doc/parameters.md`` explains both metrics, and
+  ``doc/performance.md`` gives more figures of the time.
+* If you come from 1.0.1, three changes of 1.1.0 reach you too:
+
+  * The package needs ``fsm_localisation`` 2.0.0 or newer.
+  * The node publishes a covariance that it estimates from the match, and no
+    longer the three ``initial_cov`` values. Set ``covariance_source: fixed``
+    to get these values back. A parameter file from 1.0.1 does not name this
+    setting, so it needs that line too. The poses do not change.
+  * The default of ``dl`` goes from 15 to 40, so a run draws more hypotheses
+    and takes about 2.2 times as long on one thread. Set ``dl: 15.0`` to get
+    the old density back. A parameter file from 1.0.1 already sets it.
+* Weighs the survivors in the covariance against the lowest ``caer`` among
+  them. With ``metric: caer`` this changes no result.
+
 1.1.0 (2027-01-01)
 ------------------
 * Needs ``fsm_localisation`` 2.0.0 or newer, and the manifest says so.

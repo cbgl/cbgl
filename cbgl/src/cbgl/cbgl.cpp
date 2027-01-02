@@ -37,6 +37,8 @@
 
 #include <fsm_localisation/match_covariance.hpp>
 
+#include "cbgl/truncated_squares.hpp"
+
 namespace cbgl
 {
 namespace
@@ -52,6 +54,16 @@ struct Refinement
 
   std::map<fsm_localisation::CorrectionError, unsigned int> refusals;
 };
+
+/**
+ * @brief Whether a cast met nothing at all: every ray of it reports the
+ * measurement's maximum range, or more.
+ */
+bool metNothing(std::span<const double> cast, const double range_max) noexcept
+{
+  return std::ranges::all_of(cast,
+    [range_max](const double range) { return range >= range_max; });
+}
 
 /**
  * @brief The correction of every survivor the matcher accepted, and how many
@@ -97,8 +109,10 @@ Refinement correctedPosesOf(std::span<const ScoredPose> survivors,
  * @param scale_factor the fitted factor the curvature covariance carries.
  * @return the widened covariance over x, y and heading.
  * @details Each survivor weighs
- * `exp(-(caer_j - caer_w) / (scale_factor * scale * rays))` against the
- * winner's weight of one. Survivors are taken in order of their score, and a
+ * `exp(-(caer_j - caer_b) / (scale_factor * scale * rays))`, `caer_b` being the
+ * lowest `caer` of them all. That is the winner's own where `caer` chose the
+ * winner. The factor was fitted on `caer`, so `caer` weighs the survivors
+ * whichever metric chose. Survivors are taken in order of their `caer`, and a
  * survivor whose pose lies within one step of the curvature, along each axis,
  * of a pose already counted is not counted again. The spread is the sum of
  * each counted survivor's squared offset from the winner, heading wrapped,
@@ -114,7 +128,7 @@ Eigen::Matrix3d spreadCovarianceOf(std::span<const ScoredPose> rescored,
     [rescored](const std::size_t i) { return rescored[i].score; });
 
   const Pose& best = rescored[winner].pose;
-  const double best_score = rescored[winner].score;
+  const double best_score = rescored[order.front()].score;
   const double temperature =
     scale_factor * curvature.scale * static_cast<double>(rays);
 
@@ -398,6 +412,8 @@ std::expected<std::vector<double>, Error::Reason> reducedRanges(
 
 /**
  * @brief Every candidate of every hypothesis, scored, unranked.
+ * @param score_of gives the score of a candidate for the candidate's ranges.
+ * Several threads call it at once.
  * @details Split by hypothesis index into `num_threads` contiguous chunks,
  * each thread writing only into the slots its own chunk owns. The ranking is
  * left to the caller, computed once the whole of this vector is settled, so
@@ -417,10 +433,11 @@ std::expected<std::vector<double>, Error::Reason> reducedRanges(
  * is called. It is what keeps `threads` off zero, which is what keeps the
  * division that follows safe.
  */
+template <typename ScoreOf>
 std::vector<ScoredPose> scoredCandidatesOf(std::span<const Pose> hypotheses,
   std::span<const double> measured, const double aperture,
   const double range_max, const Parameters& parameters,
-  const FSM::GridReference& map)
+  const FSM::GridReference& map, const ScoreOf& score_of)
 {
   std::vector<ScoredPose> scored(hypotheses.size() * parameters.da);
 
@@ -442,7 +459,7 @@ std::vector<ScoredPose> scoredCandidatesOf(std::span<const Pose> hypotheses,
     for (unsigned int k = 0U; k < parameters.da; k++)
       scored[hypothesis * parameters.da + k] = ScoredPose{
         .pose = candidates[k].pose,
-        .score = caer(measured, candidates[k].ranges, range_max)};
+        .score = score_of(candidates[k].ranges)};
   };
 
   const std::size_t threads = std::min<std::size_t>(hypotheses.size(),
@@ -497,6 +514,86 @@ std::vector<ScoredPose> scoredCandidatesOf(std::span<const Pose> hypotheses,
   return scored;
 }
 
+/**
+ * @brief Every candidate of every hypothesis with its score under the metric
+ * that the parameters choose, unranked.
+ * @details With `Metric::truncated_squares`, a candidate that is proven not to
+ * be among the lowest `top_k_caers` scores gets infinity in place of its score.
+ * Which candidates those are depends on how the threads ran, and the lowest
+ * scores do not. Which of two equal scores the ranking keeps depends on all
+ * scores, so where the lowest scores hold such a tie every candidate is scored
+ * again, in full.
+ */
+std::vector<ScoredPose> siftedCandidatesOf(std::span<const Pose> hypotheses,
+  std::span<const double> measured, const double aperture,
+  const double range_max, const Parameters& parameters,
+  const FSM::GridReference& map)
+{
+  const auto scoredBy = [&](const auto& score_of)
+  {
+    return scoredCandidatesOf(hypotheses, measured, aperture, range_max,
+      parameters, map, score_of);
+  };
+
+  if (parameters.metric == Metric::caer)
+    return scoredBy([&](std::span<const double> cast)
+      { return caer(measured, cast, range_max); });
+
+  LowestScores lowest(parameters.top_k_caers);
+
+  std::vector<ScoredPose> scored = scoredBy([&](std::span<const double> cast)
+    {
+      return metNothing(cast, range_max)
+        ? std::numeric_limits<double>::infinity()
+        : truncatedSquaresAmongLowest(measured, cast, lowest);
+    });
+
+  std::vector<double> scores(scored.size());
+  std::ranges::transform(scored, scores.begin(), &ScoredPose::score);
+
+  if (!hasTieAmongLowest(scores, parameters.top_k_caers))
+    return scored;
+
+  return scoredBy([&](std::span<const double> cast)
+    {
+      return metNothing(cast, range_max)
+        ? std::numeric_limits<double>::infinity()
+        : truncatedSquares(measured, cast,
+            truncationLimitOf(medianAbsDifference(measured, cast)));
+    });
+}
+
+/**
+ * @brief The score that the choice reads, for each refined survivor.
+ * @param rescored each refined survivor's corrected pose and its `caer`.
+ * @param casts what each of them sees, over the rays of the scan.
+ * @details `caer` is infinite exactly where a cast met nothing or shares no ray
+ * with the scan, and such a survivor scores infinity under either metric.
+ */
+std::vector<double> choiceScoresOf(const Metric metric,
+  std::span<const ScoredPose> rescored,
+  std::span<const std::vector<double>> casts, std::span<const double> measured)
+{
+  std::vector<double> scores(rescored.size());
+  std::ranges::transform(rescored, scores.begin(), &ScoredPose::score);
+
+  if (metric == Metric::caer)
+    return scores;
+
+  double least_median = std::numeric_limits<double>::infinity();
+  for (const std::vector<double>& cast : casts)
+    least_median =
+      std::min(least_median, medianAbsDifference(measured, cast));
+
+  const double limit = truncationLimitOf(least_median);
+
+  for (std::size_t i = 0; i < scores.size(); i++)
+    if (std::isfinite(scores[i]))
+      scores[i] = truncatedSquares(measured, casts[i], limit);
+
+  return scores;
+}
+
 }
 
 /**
@@ -511,8 +608,7 @@ std::vector<ScoredPose> scoredCandidatesOf(std::span<const Pose> hypotheses,
 double caer(std::span<const double> measured, std::span<const double> cast,
   const double range_max) noexcept
 {
-  if (std::ranges::all_of(cast,
-      [range_max](const double range) { return range >= range_max; }))
+  if (metNothing(cast, range_max))
     return std::numeric_limits<double>::infinity();
 
   const std::size_t rays = std::min(measured.size(), cast.size());
@@ -670,7 +766,7 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
     return std::unexpected(Error{
       .reason = reduced.error(), .refusals = {}});
 
-  std::vector<ScoredPose> scored = scoredCandidatesOf(
+  std::vector<ScoredPose> scored = siftedCandidatesOf(
     hypotheses, *reduced, aperture, range_max, parameters_, *map_);
 
   const std::size_t num_candidates = scored.size();
@@ -703,6 +799,8 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
 
   std::vector<ScoredPose> rescored;
   rescored.reserve(refinement.corrections.size());
+  std::vector<std::vector<double>> casts;
+  casts.reserve(refinement.corrections.size());
 
   const std::size_t panoramic = FSM::panoramicRaysOf(reduced->size(), aperture);
   const std::size_t prefix = FSM::windowPrefixOf(panoramic, reduced->size());
@@ -718,17 +816,20 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
 
     rescored.push_back(ScoredPose{
       .pose = pose, .score = caer(*reduced, seen, range_max)});
+    casts.emplace_back(seen.begin(), seen.end());
   }
 
-  const auto winner = std::ranges::min_element(rescored, {}, &ScoredPose::score);
+  const std::vector<double> scores =
+    choiceScoresOf(parameters_.metric, rescored, casts, *reduced);
+  const auto lowest = std::ranges::min_element(scores);
 
-  if (std::isinf(winner->score))
+  if (std::isinf(*lowest))
     return std::unexpected(Error{
       .reason = Error::Reason::no_scorable_pose,
       .refusals = refinement.refusals});
 
   const std::size_t winner_index =
-    static_cast<std::size_t>(std::distance(rescored.begin(), winner));
+    static_cast<std::size_t>(std::distance(scores.begin(), lowest));
   const std::optional<fsm_localisation::CurvatureCovariance>& curvature =
     refinement.corrections[winner_index].covariance;
 
@@ -739,7 +840,7 @@ std::expected<Result, Error> Localiser::localise(std::span<const double> ranges,
     : std::nullopt;
 
   return Result{
-    .pose = winner->pose,
+    .pose = rescored[winner_index].pose,
     .covariance = covariance,
     .execution_time = std::chrono::duration<double>(
       std::chrono::steady_clock::now() - started).count(),

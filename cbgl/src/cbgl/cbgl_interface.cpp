@@ -486,6 +486,19 @@ Interface::Interface(const rclcpp::NodeOptions& options)
 
   casting_method_ = *method;
 
+  const std::string metric = get_parameter("metric").as_string();
+
+  if (metric != "caer" && metric != "truncated_squares")
+  {
+    const std::string problem = std::format(
+      "metric must be \"caer\" or \"truncated_squares\", got \"{}\"", metric);
+    RCLCPP_FATAL(get_logger(), "Refusing to start: %s", problem.c_str());
+    throw std::invalid_argument(problem);
+  }
+
+  parameters_.metric =
+    metric == "caer" ? Metric::caer : Metric::truncated_squares;
+
   const std::string refinement =
     get_parameter("refinement_method").as_string();
 
@@ -747,6 +760,7 @@ void Interface::declareParameters()
 
   declare_parameter("dl", 40.0, readOnly());
   declare_parameter("da", 32, readOnly());
+  declare_parameter("metric", "caer", readOnly());
   declare_parameter("top_k_caers", 10, readOnly());
   declare_parameter("rng_seed", 0, readOnly());
   declare_parameter("num_threads", 0, readOnly());

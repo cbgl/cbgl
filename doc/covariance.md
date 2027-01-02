@@ -34,6 +34,19 @@ If a covariance is right, 95 per cent of the answers lie inside the 95 per cent 
 | All answers in the second half of the recording, inside | 97.7 per cent | 96.8 per cent |
 | Answers more than 0.5 m off, inside | 84 per cent of 37 | 74 per cent of 50 |
 
+The table above was measured with `metric: caer`, the default. The same 667 scans ran once more at `dl: 40.0` with `metric: truncated_squares`. The covariance weighs the survivors by `caer` under both metrics, so this run checks whether the estimate still covers the errors when the other metric chooses the answer. It does.
+
+| At `dl: 40.0` | `caer` | `truncated_squares` |
+| --- | --- | --- |
+| Answers within 0.5 m of the logged pose | 94.5 per cent | 94.3 per cent |
+| Median error of those answers | 3.1 cm and 0.6 degrees | 3.1 cm and 0.5 degrees |
+| Median standard deviation of those answers, the larger of x and y, and the heading | 9.8 cm and 1.9 degrees | 9.8 cm and 1.9 degrees |
+| All answers, inside | 96.6 per cent | 97.2 per cent |
+| All answers in the second half of the recording, inside | 97.7 per cent | 98.3 per cent |
+| Answers more than 0.5 m off, inside | 84 per cent of 37 | 84 per cent of 38 |
+
+On this recording `truncated_squares` shows no gain. It found 629 of the 667 poses within 0.5 m, and `caer` found 630. Both found 627 of them.
+
 The scale was fitted with the corrections of `fsm_localisation` on the first half of the same recording, so the second half is the check. These runs used 3467, which is the fitted value before it was rounded to 3500. With the scale at 1, almost no answer lies inside. [Covariance, for maintainers](covariance_maintenance.md#measurements-on-a-real-robot) gives those figures.
 
 **The estimate covers the errors at both densities, and it is much narrower at the default one.** At `dl: 40.0`, the median standard deviation of an answer within 0.5 m is about three times its median error. At `dl: 15.0` it is about sixteen times. The same scale also lets survivors with a poor fit count nearly in full, and that is the likely reason why the estimate is still wider than the error (inferred). A run with a separate scale for the survivors would show whether that is so.

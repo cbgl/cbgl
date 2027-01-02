@@ -72,10 +72,29 @@ struct FreeSpace
 };
 
 /**
+ * @brief How a candidate is compared with the scan, in the sift and in the
+ * choice among the refined survivors.
+ */
+enum class Metric
+{
+  /** @brief `caer` does both jobs. */
+  caer,
+
+  /**
+   * @brief The mean of the squared range differences, each cut at a limit, so
+   * that a few rays that end on something unknown do not decide the answer. In
+   * the sift each candidate has a limit of its own. In the choice all refined
+   * survivors share the limit of the one with the least median difference.
+   */
+  truncated_squares,
+};
+
+/**
  * @brief Everything the algorithm needs, and nothing about ROS.
  * @details `dl` is how many hypothesis positions are drawn per square metre of
  * free space, `da` how many candidate orientations each of those positions is
- * scored at, `top_k_caers` how many of the scored candidates are refined,
+ * scored at, `top_k_caers` how many of the scored candidates are refined
+ * whichever `metric` scored them,
  * `num_threads` the concurrency of the scoring where zero means what the
  * hardware offers, and `rng_seed` the seed of the draw where zero means
  * hardware entropy.
@@ -89,6 +108,8 @@ struct Parameters
   unsigned int da{32};
 
   double dl{40.0};
+
+  Metric metric{Metric::caer};
 
   /**
    * @brief Whether a survivor is refined at all.
@@ -121,6 +142,9 @@ struct Candidate
 
 /**
  * @brief A hypothesis and what the metric made of it. Lower scores better.
+ * @details `score` is the score of the metric that the parameters choose: a sum
+ * in metres with `Metric::caer`, a mean in square metres with
+ * `Metric::truncated_squares`.
  */
 struct ScoredPose
 {

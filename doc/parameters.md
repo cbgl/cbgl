@@ -12,6 +12,35 @@ The sensor's own frame is not a parameter. The node reads it from the scan messa
 
 `tf_broadcast` defaults to `false`, because it writes into a transform tree that belongs to someone else. The shipped file turns it on, which is what the ROS 1 package shipped.
 
+## Dispersal and sift
+
+### `metric`
+
+The metric says how well the scan fits the map at a pose. It does two jobs. In the sift it scores every candidate, and the best few survive. After the refinement it scores the refined survivors, and the best one is the answer. One setting covers both jobs.
+
+`caer` is the sum, over the rays, of the absolute difference between the measured range and the range that the map gives. A ray that ends 5 m short, on a pallet that the map lacks, counts as much as 100 rays that are 5 cm off. So a few such rays can make a wrong pose look better than the right one.
+
+`truncated_squares` is the mean of the squared differences, and no difference counts for more than a limit. The limit is about six times the median absolute difference of a pose (4 times 1.4826). A ray that ends on a pallet counts as the limit, whether it ends 1 m or 5 m short. In the sift every candidate has the limit that its own median gives. In the choice all refined survivors share one limit, that of the survivor with the smallest median.
+
+Use `caer` where the place looks like the map. Use `truncated_squares` where the scan sees things that the map lacks. What counts is that the map lacks them, and not that they move. A walking person and a parked pallet do the same harm.
+
+Use `caer` with a sensor that reports its maximum range where it sees nothing. When more than half of the rays read the maximum range in both the scan and the map, the median difference is 0. The limit is then 0 too, and `truncated_squares` can no longer tell such poses apart.
+
+The table below was measured in simulation at `dl: 40.0`, on 24000 scans over five maps, from small rooms to large halls. Half of the scans saw boxes that the map does not show, on at least 15 per cent of the rays of a whole turn. The boxes stood still. A scan counts as localised when its answer lies within 0.5 m and 5 degrees of the truth. The interval is the 95 per cent interval of the gain, in percentage points. Each figure is rounded on its own.
+
+| Scans | Number | `caer` | `truncated_squares` | Gain | Interval |
+| --- | --- | --- | --- | --- | --- |
+| all | 24000 | 81.0 % | 87.5 % | 6.5 | 5.8 to 7.1 |
+| with boxes | 12000 | 63.6 % | 77.8 % | 14.1 | 13.0 to 15.3 |
+| without boxes | 12000 | 98.4 % | 97.2 % | -1.2 | -1.5 to -0.9 |
+| without boxes, 360 degree sensor | 4000 | 99.8 % | 99.8 % | -0.1 | -0.2 to 0.1 |
+| without boxes, 270 degree sensor | 4000 | 99.4 % | 99.0 % | -0.4 | -0.8 to 0.0 |
+| without boxes, 180 degree sensor | 4000 | 96.1 % | 93.0 % | -3.1 | -3.9 to -2.3 |
+
+So `truncated_squares` loses a little in a place that looks like the map, and a sensor with a narrow view loses most. It also takes more time. On one thread it took 1.07 times as long as `caer` on simulated scans of 360 rays in a turn, and 1.30 times as long on 8 rb1 scans of 1073 rays. [Performance](performance.md#what-the-metric-costs) gives the details. On the recording of one real robot, an rb1, it shows no gain. Of 667 scans, 94.3 % were localised within 0.5 m of the logged pose with `truncated_squares`, and 94.5 % with `caer`. Nobody has measured either metric on a real robot among things that are known to be missing from the map.
+
+`top_k_caers` keeps its name under both metrics. It counts the survivors, whichever metric chose them. [The metric, for maintainers](metric_maintenance.md) explains how the sift saves time with `truncated_squares`, and how the tests hold both metrics.
+
 ## Refinement
 
 ### The canonical scan matcher was removed

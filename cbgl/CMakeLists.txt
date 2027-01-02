@@ -48,7 +48,8 @@ find_package(yaml-cpp REQUIRED)
 find_package(PkgConfig REQUIRED)
 
 add_library(cbgl_core SHARED
-  src/cbgl/cbgl.cpp)
+  src/cbgl/cbgl.cpp
+  src/cbgl/truncated_squares.cpp)
 
 target_include_directories(cbgl_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -105,7 +106,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
 
   add_library(cbgl_core_exact OBJECT
-    src/cbgl/cbgl.cpp)
+    src/cbgl/cbgl.cpp
+    src/cbgl/truncated_squares.cpp)
 
   target_include_directories(cbgl_core_exact PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -167,10 +169,17 @@ if(BUILD_TESTING)
     test/test_sift.cpp
     TIMEOUT 300)
 
+  ament_add_gtest(test_cbgl_truncated_squares
+    test/test_truncated_squares.cpp)
+
   find_package(launch_testing_ament_cmake REQUIRED)
 
   add_launch_test(test/test_map_from_file.py TIMEOUT 300
     ENV ROS_DOMAIN_ID=88
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
+
+  add_launch_test(test/test_metric.py TIMEOUT 300
+    ENV ROS_DOMAIN_ID=92
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
 
   add_launch_test(test/test_node_behaviour.py TIMEOUT 400
@@ -209,7 +218,8 @@ if(BUILD_TESTING)
     ENV ROS_DOMAIN_ID=89
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/test)
 
-  foreach(test_target test_cbgl_caer test_cbgl_dispersal test_cbgl_parameters)
+  foreach(test_target test_cbgl_caer test_cbgl_dispersal test_cbgl_parameters
+                      test_cbgl_truncated_squares)
     if(TARGET ${test_target})
       target_link_libraries(${test_target} cbgl_core_exact)
     endif()

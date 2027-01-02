@@ -191,6 +191,27 @@
     dl: 40.0
     da: 32
 
+    # How a candidate is compared with the scan: "caer" or "truncated_squares".
+    # The sift keeps the best candidates by it, and the answer is chosen among
+    # the refined ones by it. With any other name the node does not start, and
+    # it names the value it was given.
+    #
+    # Use "caer" where the place looks like the map. Use "truncated_squares"
+    # where the scan sees things that the map lacks, such as people, vehicles
+    # or pallets. It does not matter whether these things move.
+    #
+    # In a place that looks like the map, "truncated_squares" finds the pose a
+    # little less often than "caer". A sensor with a narrow view loses most.
+    #
+    # Use "caer" with a sensor that reports its maximum range where it sees
+    # nothing, because "truncated_squares" cannot tell poses apart when more
+    # than half of the rays are such readings.
+    #
+    # "truncated_squares" limits how much a single ray can count, so a few rays
+    # that end on something unknown do not decide the answer. doc/parameters.md
+    # gives the measured figures of both.
+    metric: "caer"
+
     # How many of the scored candidates survive the sift and are refined. The
     # refinement turns a candidate into an answer. Where many survivors are
     # refined, it takes most of the time of a run, so a lower number shortens
@@ -198,7 +219,8 @@
     # doc/performance.md it saves more.
     #
     # When the map gives fewer candidates than this number, the node refines
-    # every candidate and says so.
+    # every candidate and says so. The name comes from the metric "caer", and
+    # the number counts the survivors under either metric.
     top_k_caers: 10
 
     # The seed of everything that the node draws at random. With 0 the node

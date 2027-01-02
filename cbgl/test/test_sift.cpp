@@ -22,18 +22,19 @@
  * @brief The sift: which candidates survive a search, in what order, and what
  * the answer must not depend on.
  * @details
- * The sift scores every candidate of every hypothesis by the metric and keeps
- * the cheapest `top_k_caers` of them. What is asserted here is the ranking
- * itself, read off `Result::survivors`, which carries the survivors in ranking
- * order with the score each was chosen by.
+ * The sift scores every candidate of every hypothesis by the chosen metric and
+ * keeps the cheapest `top_k_caers` of them. Most cases run under each of the two
+ * metrics. What is asserted here is the ranking itself, read off
+ * `Result::survivors`, which carries the survivors in ranking order with the
+ * score each was chosen by.
  * **How the expected ranking is built.** Every candidate of every hypothesis is
- * enumerated in the case itself, through `candidatesOf` and `caer`, and sorted
- * by score. The sift is then held against that list. Whether a candidate's
- * ranges are the ranges of the pose it is labelled with is
- * `test_rotation_labelling.cpp`'s question and whether the metric adds up is
- * `test_caer.cpp`'s; what is left for this file is whether the sift ranks by
- * that metric over that candidate set, keeps the right number of them, and
- * loses none of them to a tie.
+ * enumerated in the case itself, through `candidatesOf` and the functions of the
+ * metric, and sorted by score. The sift is then held against that list. Whether
+ * a candidate's ranges are the ranges of the pose it is labelled with is
+ * `test_rotation_labelling.cpp`'s question and whether the metric adds up is that
+ * of `test_caer.cpp` and `test_truncated_squares.cpp`; what is left for this file
+ * is whether the sift ranks by that metric over that candidate set, keeps the
+ * right number of them, and loses none of them to a tie.
  * **Ties are ordinary, not a corner.** Dispersal draws a cell uniformly at
  * random and a small map has few cells, so the same cell is drawn twice on many
  * runs. Two identical hypotheses produce two identical candidate sets and
@@ -64,9 +65,11 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <random>
 #include <vector>
 
 #include "cbgl/cbgl.hpp"
+#include "cbgl/truncated_squares.hpp"
 #include "fsm_localisation/occupancy_grid_map.hpp"
 
 namespace
@@ -75,6 +78,7 @@ using cbgl::Candidate;
 using cbgl::Error;
 using cbgl::FreeSpace;
 using cbgl::Localiser;
+using cbgl::Metric;
 using cbgl::Parameters;
 using cbgl::Point;
 using cbgl::Pose;
@@ -103,6 +107,13 @@ const unsigned int kPillarLastRow = 23U;
 
 const unsigned int kRayCount = 360U;
 
+/**
+ * @brief How many rays end on a box that the map lacks, and the range they
+ * report, in metres.
+ */
+const unsigned int kBoxRays = 150U;
+const double kBoxRange = 0.3;
+
 const unsigned int kOrientations = 8U;
 const unsigned int kTopK = 4U;
 
@@ -130,12 +141,28 @@ Pose atCell(const OccupancyGridMap& map, const double column, const double row,
 }
 
 /**
+ * @brief The score of a cast under a metric. A cast that `caer` cannot grade is
+ * graded by neither metric.
+ */
+double scoreUnder(const Metric metric, const std::vector<double>& measured,
+  const std::vector<double>& cast, const double range_max)
+{
+  const double error = cbgl::caer(measured, cast, range_max);
+
+  if (metric == Metric::caer || std::isinf(error))
+    return error;
+
+  return cbgl::truncatedSquares(measured, cast,
+    cbgl::truncationLimitOf(cbgl::medianAbsDifference(measured, cast)));
+}
+
+/**
  * @brief Every candidate of every hypothesis, scored, in ranking order. This is
  * the list the sift is held against.
  */
 std::vector<Ranked> everyCandidateInRankingOrder(const OccupancyGridMap& map,
   const std::vector<Pose>& hypotheses, const std::vector<double>& measured,
-  const unsigned int da, const double range_max)
+  const unsigned int da, const double range_max, const Metric metric)
 {
   std::vector<Ranked> ranked;
 
@@ -147,7 +174,8 @@ std::vector<Ranked> everyCandidateInRankingOrder(const OccupancyGridMap& map,
     for (const Candidate& candidate : cbgl::candidatesOf(hypothesis, cast, da))
       ranked.push_back(Ranked{
         .pose = candidate.pose,
-        .score = cbgl::caer(measured, candidate.ranges, range_max)});
+        .score = scoreUnder(metric, measured, candidate.ranges,
+          range_max)});
   }
 
   std::stable_sort(ranked.begin(), ranked.end(),
@@ -235,10 +263,12 @@ std::shared_ptr<const OccupancyGridMap> mapOfTheRoom()
 }
 
 Parameters parametersOf(const unsigned int top_k_caers,
-  const unsigned int da, const unsigned int num_threads)
+  const unsigned int da, const unsigned int num_threads,
+  const Metric metric = Metric::caer)
 {
   Parameters parameters;
   parameters.da = da;
+  parameters.metric = metric;
   parameters.top_k_caers = top_k_caers;
   parameters.num_threads = num_threads;
   parameters.rng_seed = 20260818U;
@@ -286,9 +316,47 @@ std::vector<double> theMeasurement(const OccupancyGridMap& map)
 {
   return map.ranges(hypothesesOf(map)[0], kRayCount, rangeMax());
 }
+
+/**
+ * @brief The range that every ray of the scan of the tied case reports, in
+ * metres.
+ */
+const double kTiedRange = 5.0;
+
+/**
+ * @brief A reference whose every ray falls short of `kTiedRange` by the x of
+ * the pose it is cast from, so that two poses at one x tie exactly.
+ */
+class CastingByTheXOfThePose : public FSM::GridReference
+{
+public:
+  bool isFree(const double, const double) const noexcept override
+  {
+    return true;
+  }
+
+  std::vector<double> ranges(const FSM::Pose& pose, const unsigned int num_rays,
+    const double) const override
+  {
+    return std::vector<double>(num_rays, kTiedRange - pose.x);
+  }
+
+  double resolution() const noexcept override
+  {
+    return kResolution;
+  }
+};
+
+/**
+ * @brief The cases that hold under either metric.
+ */
+class SiftUnderEveryMetric : public testing::TestWithParam<Metric>
+{
+};
 }
 
-TEST(Sift, ACandidateThatMetNothingIsRankedBehindEveryCandidateThatScored)
+TEST_P(SiftUnderEveryMetric,
+  ACandidateThatMetNothingIsRankedBehindEveryCandidateThatScored)
 {
   const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom();
   ASSERT_NE(map, nullptr);
@@ -302,7 +370,7 @@ TEST(Sift, ACandidateThatMetNothingIsRankedBehindEveryCandidateThatScored)
 
   const std::vector<Ranked> ranked =
     everyCandidateInRankingOrder(*map, hypotheses, measured, kOrientations,
-      rangeMax());
+      rangeMax(), GetParam());
 
   unsigned int met_nothing = 0U;
   for (const Ranked& candidate : ranked)
@@ -314,7 +382,8 @@ TEST(Sift, ACandidateThatMetNothingIsRankedBehindEveryCandidateThatScored)
     << kOrientations << " candidates came back at the maximum range and "
     << "scores infinity. This case is worthless unless that is so.";
 
-  const Localiser localiser(parametersOf(kTopK, kOrientations, 1U), map,
+  const Localiser localiser(
+    parametersOf(kTopK, kOrientations, 1U, GetParam()), map,
     freeSpaceOfTheRoom(*map));
 
   const std::expected<Result, Error> result =
@@ -367,7 +436,8 @@ TEST(Sift, EveryCandidateSurvivesWhereTopKAsksForMoreThanExist)
     << "read that far into it.";
 }
 
-TEST(Sift, TheRankingDoesNotDependOnTheNumberOfThreads)
+TEST_P(SiftUnderEveryMetric,
+  TheRankingDoesNotDependOnTheNumberOfThreads)
 {
   const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom();
   ASSERT_NE(map, nullptr);
@@ -382,7 +452,8 @@ TEST(Sift, TheRankingDoesNotDependOnTheNumberOfThreads)
 
   for (const unsigned int threads : thread_counts)
   {
-    const Localiser localiser(parametersOf(kTopK, kOrientations, threads), map,
+    const Localiser localiser(
+      parametersOf(kTopK, kOrientations, threads, GetParam()), map,
       freeSpaceOfTheRoom(*map));
 
     const std::expected<Result, Error> result =
@@ -433,7 +504,8 @@ TEST(Sift, TheRankingDoesNotDependOnTheNumberOfThreads)
   }
 }
 
-TEST(Sift, TheSurvivorsAreTheCheapestCandidatesInRankingOrder)
+TEST_P(SiftUnderEveryMetric,
+  TheSurvivorsAreTheCheapestCandidatesInRankingOrder)
 {
   const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom();
   ASSERT_NE(map, nullptr);
@@ -443,7 +515,7 @@ TEST(Sift, TheSurvivorsAreTheCheapestCandidatesInRankingOrder)
 
   const std::vector<Ranked> ranked =
     everyCandidateInRankingOrder(*map, hypotheses, measured, kOrientations,
-      rangeMax());
+      rangeMax(), GetParam());
 
   ASSERT_GE(ranked.size(), kTopK)
     << "this case holds the " << kTopK << " survivors against the " << kTopK
@@ -451,7 +523,8 @@ TEST(Sift, TheSurvivorsAreTheCheapestCandidatesInRankingOrder)
     << "enumerated only " << ranked.size() << ". Reading further into that "
     << "list than it is long is the defect shape this port exists to remove.";
 
-  const Localiser localiser(parametersOf(kTopK, kOrientations, 1U), map,
+  const Localiser localiser(
+    parametersOf(kTopK, kOrientations, 1U, GetParam()), map,
     freeSpaceOfTheRoom(*map));
 
   const std::expected<Result, Error> result =
@@ -495,7 +568,8 @@ TEST(Sift, TheSurvivorsAreTheCheapestCandidatesInRankingOrder)
   }
 }
 
-TEST(Sift, TiedCandidatesAreNeitherLostNorDuplicated)
+TEST_P(SiftUnderEveryMetric,
+  TiedCandidatesAreNeitherLostNorDuplicated)
 {
   const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom();
   ASSERT_NE(map, nullptr);
@@ -507,7 +581,7 @@ TEST(Sift, TiedCandidatesAreNeitherLostNorDuplicated)
 
   const std::vector<Ranked> ranked =
     everyCandidateInRankingOrder(*map, hypotheses, measured, kOrientations,
-      rangeMax());
+      rangeMax(), GetParam());
 
   ASSERT_GE(ranked.size(), kTopK)
     << "the case compares the " << kTopK << " survivors and the two cheapest "
@@ -519,7 +593,8 @@ TEST(Sift, TiedCandidatesAreNeitherLostNorDuplicated)
     << "candidates are the same candidate twice over and their scores are "
     << "equal to the last bit. Without that this case tests nothing.";
 
-  const Localiser localiser(parametersOf(kTopK, kOrientations, 1U), map,
+  const Localiser localiser(
+    parametersOf(kTopK, kOrientations, 1U, GetParam()), map,
     freeSpaceOfTheRoom(*map));
 
   const std::expected<Result, Error> result =
@@ -547,3 +622,121 @@ TEST(Sift, TiedCandidatesAreNeitherLostNorDuplicated)
       << "th cheapest score of the " << ranked.size() << " candidates, so the "
       << "tie disturbed the order beyond the tied pair itself.";
 }
+
+/**
+ * @brief Of two poses that tie for the last place, `truncated_squares` keeps
+ * the one that the ranking of all scores keeps, on one thread and on eight.
+ * @details All rays of a cast differ from the scan by one distance, so both
+ * metrics order the candidates alike. `caer` scores every candidate in full, so
+ * its survivors are the ranking to hold the others against. Which pose it keeps
+ * depends on the order of the hypotheses, so the case runs over many orders.
+ */
+TEST(Sift, ATieForTheLastPlaceIsSettledAsInTheRankingOfAllScores)
+{
+  const unsigned int orders = 50U;
+  const unsigned int distances = 64U;
+  const double distance_step = 1.0 / 64.0;
+  const unsigned int one_orientation = 1U;
+
+  std::vector<Pose> hypotheses;
+  for (unsigned int i = 1U; i <= distances; i++)
+    hypotheses.push_back(Pose{.x = i * distance_step, .y = 0.0, .t = 0.0});
+  hypotheses.push_back(Pose{.x = kTopK * distance_step, .y = 1.0, .t = 0.0});
+
+  const std::vector<double> measured(kRayCount, kTiedRange);
+  const FreeSpace free_space{
+    .cells = {Point{.x = 0.0, .y = 0.0}}, .resolution = kResolution};
+
+  const auto survivorsOf =
+    [&](const Metric metric, const unsigned int threads)
+    {
+      Parameters parameters =
+        parametersOf(kTopK, one_orientation, threads, metric);
+      parameters.refine = false;
+      const Localiser localiser(parameters,
+        std::make_shared<const CastingByTheXOfThePose>(), free_space);
+
+      const std::expected<Result, Error> result =
+        localiser.localise(measured, rangeMax(), hypotheses, kFullTurn, -M_PI);
+      EXPECT_TRUE(result.has_value());
+
+      return result.has_value() ? result->survivors
+        : std::vector<ScoredPose>{};
+    };
+
+  std::mt19937 generator(20260818U);
+
+  for (unsigned int order = 0U; order < orders; order++)
+  {
+    std::ranges::shuffle(hypotheses, generator);
+
+    const std::vector<ScoredPose> in_full = survivorsOf(Metric::caer, 1U);
+    ASSERT_EQ(in_full.size(), kTopK);
+
+    for (const unsigned int threads : {1U, 8U})
+    {
+      const std::vector<ScoredPose> survivors =
+        survivorsOf(Metric::truncated_squares, threads);
+      ASSERT_EQ(survivors.size(), kTopK);
+
+      for (std::size_t i = 0; i < kTopK; i++)
+      {
+        EXPECT_EQ(survivors[i].pose.x, in_full[i].pose.x)
+          << "survivor " << i << ", order " << order << ", " << threads
+          << " threads";
+        EXPECT_EQ(survivors[i].pose.y, in_full[i].pose.y)
+          << "survivor " << i << ", order " << order << ", " << threads
+          << " threads";
+      }
+    }
+  }
+}
+
+/**
+ * @brief Without refinement the answer is the best candidate of the chosen
+ * metric, in a scan on which the two metrics prefer different candidates; each
+ * ranking is worked out here.
+ */
+TEST_P(SiftUnderEveryMetric, WithoutRefinementTheBestCandidateIsTheAnswer)
+{
+  const std::shared_ptr<const OccupancyGridMap> map = mapOfTheRoom();
+  ASSERT_NE(map, nullptr);
+
+  const std::vector<Pose> hypotheses = hypothesesOf(*map);
+  std::vector<double> measured = theMeasurement(*map);
+  std::fill_n(measured.begin(), kBoxRays, kBoxRange);
+
+  const std::vector<Ranked> by_caer = everyCandidateInRankingOrder(*map,
+    hypotheses, measured, kOrientations, rangeMax(), Metric::caer);
+  const std::vector<Ranked> by_squares = everyCandidateInRankingOrder(*map,
+    hypotheses, measured, kOrientations, rangeMax(),
+    Metric::truncated_squares);
+
+  ASSERT_FALSE(by_caer[0].pose.x == by_squares[0].pose.x &&
+    by_caer[0].pose.t == by_squares[0].pose.t)
+    << "both metrics prefer the same candidate, so this case cannot tell "
+    << "which of them gave the answer.";
+
+  Parameters parameters =
+    parametersOf(kTopK, kOrientations, 1U, GetParam());
+  parameters.refine = false;
+  const Localiser localiser(parameters, map, freeSpaceOfTheRoom(*map));
+
+  const std::expected<Result, Error> result =
+    localiser.localise(measured, rangeMax(), hypotheses, kFullTurn, -M_PI);
+
+  ASSERT_TRUE(result.has_value());
+
+  const Pose& best =
+    (GetParam() == Metric::caer ? by_caer : by_squares)[0].pose;
+  EXPECT_EQ(result->pose.x, best.x);
+  EXPECT_EQ(result->pose.y, best.y);
+  EXPECT_EQ(result->pose.t, best.t);
+}
+
+INSTANTIATE_TEST_SUITE_P(Sift, SiftUnderEveryMetric,
+  testing::Values(Metric::caer, Metric::truncated_squares),
+  [](const testing::TestParamInfo<Metric>& info)
+  {
+    return info.param == Metric::caer ? "caer" : "truncated_squares";
+  });

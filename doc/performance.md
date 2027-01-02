@@ -65,6 +65,23 @@ A run at 40 takes longer than a run at 15, and the cost grows with the map. The 
 
 The runs on the simulated scans made no estimate of the covariance. The runs on eight threads shared the machine with other work. The rb1 has a scanner of 1073 rays, and its map has cells of 1 cm. Nobody has measured the ratio with all threads.
 
+### What the metric costs
+
+With `metric: truncated_squares` a run takes longer than with `caer`. How much longer differs between scans and sensors, so no single factor holds for every robot. The table below gives the time with `truncated_squares` over the time with `caer`, both at `dl: 40.0`. Every figure is measured.
+
+| Measured on | Rays | Threads | Mean or sum | Median | Range |
+| --- | --- | --- | --- | --- | --- |
+| 75 simulated scans without boxes, on five maps | 360 in a turn | one | 1.07 times | | |
+| the same 75 scans | 360 in a turn | twenty | 1.12 times | | |
+| 8 scans of a real robot, an rb1 | 1073 in a scan | one | 1.30 times | 1.24 times | 1.10 to 1.69 |
+| the same 8 scans | 1073 in a scan | twenty | 1.43 times | 1.13 times | 1.04 to 3.06 |
+
+On the rb1 the median run took 4.1 s with `caer` and 5.0 s with `truncated_squares` on one thread. On twenty threads it took 0.95 s and 1.13 s.
+
+The simulated scans ran in a program that calls this package's method outside the node. Each of their two figures is a mean over 15 pairs of a map and a field of view. With twenty threads the time of a single pair is not steady. Two runs of `caer` itself differed there by up to 36 per cent, and by 0.5 per cent on average.
+
+The rb1 scans ran in a program that calls the library, with the covariance estimated, on a machine that did nothing else. Each scan ran twice with each metric, and two such runs differed by at most 3.3 per cent. The figure in the column "Mean or sum" is the sum of all times with one metric over the sum with the other. One scan took 3.5 s on twenty threads with `truncated_squares` and 1.2 s with `caer`, and it raises that sum from 1.16 to 1.43 times. Nobody has looked for the cause. A less clean measurement on 67 rb1 scans, on one thread each, gave 1.44 times in sum. Those scans ran eight at a time, one metric after the other, with other work on the machine.
+
 ### Scope of these figures
 
 The two tables of the small room, which give the first call and the later calls, come from that one room and from nothing larger. The number of hypotheses grows with the free area of the map. At `dl: 40.0` and `da: 32`, a building with 1000 square metres of free space draws 1,280,000 candidates. Nobody has measured whether the threads of the sift still help at that size. Nothing in this documentation should be read as saying that it is.

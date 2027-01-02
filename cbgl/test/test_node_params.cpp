@@ -189,6 +189,8 @@ std::vector<Setting> everySetting()
 
     Setting{.name = "dl", .value = rclcpp::ParameterValue(40.0)},
     Setting{.name = "da", .value = rclcpp::ParameterValue(32)},
+    Setting{.name = "metric",
+      .value = rclcpp::ParameterValue(std::string("caer"))},
     Setting{.name = "top_k_caers", .value = rclcpp::ParameterValue(10)},
     Setting{.name = "rng_seed", .value = rclcpp::ParameterValue(0)},
     Setting{.name = "num_threads", .value = rclcpp::ParameterValue(0)},

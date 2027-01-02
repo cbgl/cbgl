@@ -111,6 +111,7 @@ CASES = {
                   ('fixed_frame_id', '/map')),
     'bad_map_file': ({'map_topic': '', 'map_file': '/nowhere/room.yaml'},
                      ('/nowhere/room.yaml',)),
+    'bad_metric': ({'metric': 'euclidean'}, ('metric', 'euclidean')),
     'bad_output_topic': ({'output_pose_topic': ''},
                          ('output_pose_topic', 'must name a topic')),
     'bad_ray_search': ({'ray_search': 'spiral'}, ('ray_search', 'spiral')),

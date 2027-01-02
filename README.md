@@ -207,11 +207,14 @@ A cell that no sensor has ever seen blocks a ray, whatever the value of `occupan
 | --- | --- | --- |
 | `dl` | hypothesis positions drawn per square metre of free space. A room with 5.5 square metres of free space gets about 220 positions | `40.0` |
 | `da` | headings that each position is scored at. With 32 they lie 11.25 degrees apart | `32` |
-| `top_k_caers` | how many of the scored candidates are refined | `10` |
+| `metric` | how a candidate is compared with the scan: `caer` or `truncated_squares` | `caer` |
+| `top_k_caers` | how many of the scored candidates are refined, under either metric | `10` |
 | `rng_seed` | `0` draws from hardware entropy, any other value pins the run | `0` |
 | `num_threads` | how many threads the sift is split over, `0` meaning what the hardware offers | `0` |
 
 `dl` is a decimal and must be written as one, for example `40.0` and not `40`. A fractional density is valid.
+
+`metric` decides which candidates survive the sift and which refined survivor is the answer. Use `caer` where the place looks like the map. Use `truncated_squares` where the scan sees things that the map lacks, such as people, vehicles or pallets. It does not matter whether these things move. Any other value is refused at start-up. [The metric](doc/parameters.md#metric) explains both and gives the measured figures.
 
 `rng_seed` pins both the dispersal draw and the recovery search of the matcher, so a pinned run repeats exactly. `num_threads` changes neither the ranking nor the answer.
 
@@ -315,6 +318,7 @@ The article below, from the 2024 IEEE/RSJ International Conference on Intelligen
 
 * [Building](doc/building.md) describes the build options for comparing builds, and how to use this package as a dependency of your own package.
 * [Covariance](doc/covariance.md) explains how the covariance of the answer is estimated, how it compares with the errors of a real robot, and what it does not see. [Covariance, for maintainers](doc/covariance_maintenance.md) holds the formulas and the measurements.
+* [The metric, for maintainers](doc/metric_maintenance.md) explains how the sift saves time with `metric: truncated_squares`, and how the tests hold both metrics.
 * [Parameters in detail](doc/parameters.md) gives the reasons behind several settings, and the history of the refinement and of `size_scan`.
 * [Map files](doc/map-file.md) describes the map description file and how the node reads its image.
 * [Why a run is refused](doc/troubleshooting.md) lists every reason for a refused run.
