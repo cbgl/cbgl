@@ -300,7 +300,9 @@ std::string validate(const Parameters& parameters);
  * space, casts one scan per position, scores every orientation that cast
  * yields against the measurement, refines the cheapest few, and returns
  * whichever refined pose the same score likes best.
- * Nothing survives a call, and a run repeats exactly by pinning `rng_seed`.
+ * Nothing survives a call. A pinned `rng_seed` makes the sift keep the same
+ * candidates in every run, and a refined answer can still differ a little when
+ * the program starts again.
  * The map is borrowed through `FSM::GridReference`, which keeps this free of
  * any ROS header, and is held for the life of the localiser.
  * The accuracy is bounded by the map: a ray stops at a cell, so a five

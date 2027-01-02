@@ -226,7 +226,9 @@
     # The seed of everything that the node draws at random. With 0 the node
     # draws from hardware entropy, which is what a robot wants. Any other
     # number fixes both the draw of the hypotheses and the random starts of
-    # the matcher, so that a run can be repeated exactly.
+    # the matcher. The sift then keeps exactly the same candidates in every
+    # run. A refined answer can still differ a little when the node is started
+    # again, by up to 6 mm and 0.6 degrees in the runs that were measured.
     rng_seed: 0
 
     # How many threads the sift runs on. 0 uses as many as the hardware offers.

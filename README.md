@@ -216,7 +216,7 @@ A cell that no sensor has ever seen blocks a ray, whatever the value of `occupan
 
 `metric` decides which candidates survive the sift and which refined survivor is the answer. Use `caer` where the place looks like the map. Use `truncated_squares` where the scan sees things that the map lacks, such as people, vehicles or pallets. It does not matter whether these things move. Any other value is refused at start-up. [The metric](doc/parameters.md#metric) explains both and gives the measured figures.
 
-`rng_seed` pins both the dispersal draw and the recovery search of the matcher, so a pinned run repeats exactly. `num_threads` changes neither the ranking nor the answer.
+`rng_seed` pins both the dispersal draw and the recovery search of the matcher. With a pinned seed the sift keeps exactly the same candidates in every run. A refined answer can differ a little when the program is started again. Measured on 90 localisations in a small test room, over 20 starts with each metric, one answer differed by up to 6 mm and 0.6 degrees, and every other answer by less than 1e-15 m. `num_threads` changes neither the ranking nor the answer.
 
 ### Refinement
 
