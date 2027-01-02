@@ -2,8 +2,8 @@
 Changelog for package cbgl_global_localisation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.0 (2027-01-02)
+------------------
 * Adds the setting ``metric``, which says how a candidate is compared with the
   scan. ``caer``, the default, is the metric of every version before. It gives
   the same answers as 1.1.0. ``truncated_squares`` limits how much a single
